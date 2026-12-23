@@ -123,6 +123,7 @@
     tags:
     - Wall
   - type: Clickable
+  - type: ZLevelHighGround
 
 - type: entity
   abstract: true
@@ -231,6 +232,7 @@
       types:
         Blunt: 5
   - type: XenoRecentlyBuiltPreventCollisions
+  - type: ZLevelHighGround
 
 # Invisible Wall
 

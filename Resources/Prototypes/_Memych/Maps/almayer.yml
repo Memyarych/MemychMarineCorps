@@ -1,0 +1,22 @@
+﻿- type: gameMap
+  id: MemychAlmayer
+  mapName: Almayer
+  mapPath: /Maps/_Memych/Almayer/almayerZ0.yml
+  minPlayers: 0
+  maxRandomOffset: 0
+  randomRotation: false
+  stations:
+    Almayer:
+      stationProto: StandardUNMCWarship
+      components:
+      - type: StationZLevels
+        mapsBelow:
+        - /Maps/_Memych/Almayer/almayerZ-1.yml
+        mapsAbove:
+        - /Maps/_Memych/Almayer/almayerZ1.yml
+        - /Maps/_Memych/Almayer/almayerZ2.yml
+      - type: StationNameSetup
+        mapNameTemplate: "Almayer"
+      - type: StationJobs
+        availableJobs:
+          CMRifleman: [ -1, -1 ]

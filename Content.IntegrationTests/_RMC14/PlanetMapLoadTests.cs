@@ -63,11 +63,13 @@ public sealed class PlanetMapLoadTests
                 }
             });
 
+            var expectedPlanetMaps = 1 + planet.Comp.MapsAbove.Count + planet.Comp.MapsBelow.Count;
+
             Assert.Multiple(() =>
             {
                 Assert.That(ticker.RunLevel, Is.Not.EqualTo(GameRunLevel.PreRoundLobby));
-                Assert.That(server.EntMan.Count<TacticalMapComponent>(), Is.EqualTo(1));
-                Assert.That(server.EntMan.Count<RMCPlanetComponent>(), Is.EqualTo(1));
+                Assert.That(server.EntMan.Count<TacticalMapComponent>(), Is.EqualTo(expectedPlanetMaps));
+                Assert.That(server.EntMan.Count<RMCPlanetComponent>(), Is.EqualTo(expectedPlanetMaps));
             });
 
             await pair.WaitCommand("golobby");

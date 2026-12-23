@@ -727,6 +727,12 @@ namespace Content.Shared.Interaction
                 return ev.InRange;
             }
 
+            // Z-levels: vertically stacked maps share world coordinates, so the physics distance check
+            // below reports entities directly above/below each other as overlapping. Entities on
+            // different maps can never physically reach each other, so reject them here.
+            if (_transform.GetMapId(origin) != _transform.GetMapId(other))
+                return false;
+
             // RMC14
             var otherCoordinates = other.Comp.Coordinates;
             var otherAngle = other.Comp.LocalRotation;
@@ -784,6 +790,14 @@ namespace Content.Shared.Interaction
             bool popup = false,
             bool overlapCheck = true)
         {
+            // Z-levels: see the map check in the entity overload above. This also covers callers that
+            // pass explicit (e.g. lag-compensated) coordinates for entities on different maps.
+            if (Resolve(origin, ref origin.Comp, false) &&
+                _transform.GetMapId(otherCoordinates) != origin.Comp.MapID)
+            {
+                return false;
+            }
+
             if (_net.IsServer &&
                 Resolve(other, ref other.Comp, false) &&
                 !_transform.InRange(otherCoordinates, other.Comp.Coordinates, 0.01f))

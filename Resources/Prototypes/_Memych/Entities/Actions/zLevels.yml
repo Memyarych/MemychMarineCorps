@@ -1,0 +1,51 @@
+- type: entity
+  id: ActionZLevelUp
+  name: Move up
+  description: Move up one Z-Level
+  components:
+  - type: Action
+    checkCanInteract: false
+    icon:
+      sprite: _Memych/Actions/misc.rsi
+      state: up
+  - type: InstantAction
+    event: !type:ZLevelActionUp
+
+- type: entity
+  id: ActionZLevelDown
+  name: Move down
+  description: Move down one Z-Level
+  components:
+  - type: Action
+    checkCanInteract: false
+    icon:
+      sprite: _Memych/Actions/misc.rsi
+      state: down
+  - type: InstantAction
+    event: !type:ZLevelActionDown
+
+- type: entity
+  id: ActionToggleLookUp
+  name: Look up
+  description: You lift your head and look up at the sky.
+  components:
+  - type: Action
+    checkCanInteract: false
+    icon:
+      sprite: _Memych/Actions/misc.rsi
+      state: eye_up
+  - type: InstantAction
+    event: !type:ToggleActionEvent
+
+- type: entity
+  id: ActionToggleLookDown
+  name: Look down
+  description: You lower your gaze to the level below.
+  components:
+  - type: Action
+    checkCanInteract: false
+    icon:
+      sprite: _Memych/Actions/misc.rsi
+      state: eye_down
+  - type: InstantAction
+    event: !type:ToggleActionEvent

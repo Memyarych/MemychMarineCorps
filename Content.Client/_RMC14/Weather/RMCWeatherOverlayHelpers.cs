@@ -33,11 +33,12 @@ public static class RMCWeatherOverlayHelpers
     {
         context = default;
         var overlay = RMCWeatherScreenOverlay.None;
+        var weatherSystem = entity.System<RMCWeatherSystem>();
         // Use the strongest active cycle so drawing, examine range, and click checks agree.
         var query = entity.EntityQueryEnumerator<RMCWeatherCycleComponent, TransformComponent>();
         while (query.MoveNext(out _, out var cycle, out var xform))
         {
-            if (xform.MapID != mapId ||
+            if (!weatherSystem.AreMapsInSameNetwork(mapId, xform.MapID) ||
                 cycle.State != RMCWeatherCycleState.Running ||
                 cycle.CurrentScreenOverlay == RMCWeatherScreenOverlay.None)
             {

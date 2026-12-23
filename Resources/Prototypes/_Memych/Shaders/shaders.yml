@@ -1,0 +1,71 @@
+- type: shader
+  id: Murk
+  kind: source
+  path: "/Textures/_Memych/Shaders/murk.swsl"
+
+- type: shader
+  id: MurkDebug
+  kind: source
+  path: "/Textures/_Memych/Shaders/murkdebug.swsl"
+
+- type: shader
+  id: Wave
+  kind: source
+  path: "/Textures/_Memych/Shaders/wave.swsl"
+
+- type: shader
+  id: PostProcess
+  kind: source
+  path: "/Textures/_Memych/Shaders/post_process.swsl"
+  params:
+    CircleRadius: 420.0
+    CircleMinDist: 0.0
+    CirclePow: 1.0
+    CircleMax: 4.0
+    CircleMult: 0.25
+    FalloffClampMin: 0.075
+    FalloffClampMax: 1.0
+    FalloffStrength: 0.75
+    FalloffPow: 3.0
+    HDR: 1.5
+
+- type: shader
+  id: ZBlur
+  kind: source
+  path: "/Textures/_Memych/Shaders/zblur.swsl"
+
+- type: shader
+  id: ZFog
+  kind: source
+  path: "/Textures/_Memych/Shaders/zfog.swsl"
+
+- type: shader
+  id: ShockWave
+  kind: source
+  path: "/Textures/_Memych/Shaders/shock_wave.swsl"
+
+- type: shader
+  id: CloudShadow
+  kind: source
+  path: "/Textures/_Memych/Shaders/cloud_shadow.swsl"
+
+- type: shader
+  id: ZLevelLightAdditive
+  kind: canvas
+  light_mode: unshaded
+  blend_mode: Add
+
+- type: shader
+  id: MurkDissolving
+  kind: source
+  path: "/Textures/_Memych/Shaders/murk_dissolving.swsl"
+
+- type: shader
+  id: MurkVision
+  kind: source
+  path: "/Textures/_Memych/Shaders/murk_vision.swsl"
+
+- type: shader
+  id: DarkSide
+  kind: source
+  path: "/Textures/_Memych/Shaders/dark_side.swsl"

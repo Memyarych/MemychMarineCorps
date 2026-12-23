@@ -1,3 +1,4 @@
+using Content.Shared._Memych.ZLevels.Core.EntitySystems;
 using Content.Shared._RMC14.Areas;
 using Content.Shared._RMC14.Marines.Skills;
 using Content.Shared._RMC14.Sprite;
@@ -54,10 +55,10 @@ public abstract partial class SharedRMCPowerSystem : EntitySystem
     [Dependency] private SharedRMCSpriteSystem _sprite = default!;
     [Dependency] private SharedToolSystem _tool = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedZLevelsSystem _zLevels = default!;
 
     protected readonly HashSet<EntityUid> ToUpdate = new();
-    private readonly Dictionary<MapId, List<EntityUid>> _reactorPoweredLights = new();
-    private readonly HashSet<MapId> _reactorsUpdated = new();
+    private readonly HashSet<EntityUid> _reactorsUpdated = new();
     private bool _recalculate;
 
     private EntityQuery<RMCApcComponent> _apcQuery;
@@ -101,8 +102,6 @@ public abstract partial class SharedRMCPowerSystem : EntitySystem
         SubscribeLocalEvent<RMCFusionReactorComponent, RMCFusionReactorStopOverloadDoAfterEvent>(OnFusionReactorStopOverloadDoAfter);
         SubscribeLocalEvent<RMCFusionReactorComponent, RMCFusionReactorDestroyDoAfterEvent>(OnFusionReactorDestroyDoAfter);
         SubscribeLocalEvent<RMCFusionReactorComponent, ExaminedEvent>(OnFusionReactorExamined);
-
-        SubscribeLocalEvent<RMCReactorPoweredLightComponent, MapInitEvent>(OnReactorPoweredLightMapInit);
 
         Subs.BuiEvents<RMCApcComponent>(RMCApcUiKey.Key,
             subs =>
@@ -670,10 +669,20 @@ public abstract partial class SharedRMCPowerSystem : EntitySystem
         }
     }
 
-    private void OnReactorPoweredLightMapInit(Entity<RMCReactorPoweredLightComponent> ent, ref MapInitEvent args)
+    /// <summary>
+    /// Returns the power network an entity on the given map belongs to. Maps inside a z-level network
+    /// share one RMC power network, so reactors, APC charging and reactor-powered lights work across
+    /// all levels of a ship or planet. Maps outside a network are their own network.
+    /// </summary>
+    protected EntityUid GetPowerNet(EntityUid? mapUid)
     {
-        if (TryComp(ent, out TransformComponent? xform))
-            _reactorPoweredLights.GetOrNew(xform.MapID).Add(ent);
+        if (mapUid is not { } map)
+            return EntityUid.Invalid;
+
+        if (_zLevels.TryGetMapNetwork(map, out var network))
+            return network.Owner;
+
+        return map;
     }
 
     private void OnApcSetChannelBuiMsg(Entity<RMCApcComponent> ent, ref RMCApcSetChannelBuiMsg args)
@@ -1002,13 +1011,17 @@ public abstract partial class SharedRMCPowerSystem : EntitySystem
 
     public abstract bool IsPowered(EntityUid ent);
 
-    private bool AnyReactorsOn(MapId map)
+    private bool AnyReactorsOn(EntityUid powerNet)
     {
         var reactors = EntityQueryEnumerator<RMCFusionReactorComponent, TransformComponent>();
-        while (reactors.MoveNext(out var comp, out var xform))
+        while (reactors.MoveNext(out var uid, out var comp, out var xform))
         {
-            if (comp.State == RMCFusionReactorState.Working && xform.MapID == map)
+            if (comp.State == RMCFusionReactorState.Working &&
+                xform.MapUid is { } map &&
+                GetPowerNet(map) == powerNet)
+            {
                 return true;
+            }
         }
 
         return false;
@@ -1016,8 +1029,10 @@ public abstract partial class SharedRMCPowerSystem : EntitySystem
 
     private void ReactorUpdated(Entity<RMCFusionReactorComponent> ent)
     {
-        var mapId = _transform.GetMapId(ent.Owner);
-        _reactorsUpdated.Add(mapId);
+        if (Transform(ent.Owner).MapUid is not { } map)
+            return;
+
+        _reactorsUpdated.Add(GetPowerNet(map));
     }
 
     protected void UpdateReceiverPower(EntityUid receiver, ref PowerChangedEvent ev)
@@ -1088,33 +1103,30 @@ public abstract partial class SharedRMCPowerSystem : EntitySystem
             var reactorQuery = EntityQueryEnumerator<RMCFusionReactorComponent>();
             while (reactorQuery.MoveNext(out var uid, out _))
             {
-                _reactorsUpdated.Add(Transform(uid).MapID);
-            }
-
-            var lightQuery = EntityQueryEnumerator<RMCReactorPoweredLightComponent>();
-            while (lightQuery.MoveNext(out var uid, out var comp))
-            {
-                _reactorPoweredLights.GetOrNew(Transform(uid).MapID).Add(uid);
+                if (Transform(uid).MapUid is { } map)
+                    _reactorsUpdated.Add(GetPowerNet(map));
             }
         }
 
         if (_net.IsClient)
         {
             ToUpdate.Clear();
-            _reactorPoweredLights.Clear();
             _reactorsUpdated.Clear();
             return;
         }
 
         try
         {
-            foreach (var map in _reactorsUpdated)
+            foreach (var powerNet in _reactorsUpdated)
             {
-                var powered = AnyReactorsOn(map);
+                if (TerminatingOrDeleted(powerNet))
+                    continue;
+
+                var powered = AnyReactorsOn(powerNet);
                 var lights = EntityQueryEnumerator<RMCReactorPoweredLightComponent, TransformComponent>();
                 while (lights.MoveNext(out var uid, out var poweredLight, out var xform))
                 {
-                    if (xform.MapID == map)
+                    if (xform.MapUid is { } map && GetPowerNet(map) == powerNet)
                     {
                         poweredLight.Enabled = powered;
                         Dirty(uid, poweredLight);

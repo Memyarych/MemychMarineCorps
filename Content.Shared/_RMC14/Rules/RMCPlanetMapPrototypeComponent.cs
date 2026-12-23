@@ -16,6 +16,12 @@ public sealed partial class RMCPlanetMapPrototypeComponent : Component
     public ResPath Map;
 
     [DataField, AutoNetworkedField]
+    public List<ResPath> MapsBelow = new();
+
+    [DataField, AutoNetworkedField]
+    public List<ResPath> MapsAbove = new();
+
+    [DataField, AutoNetworkedField]
     public CamouflageType Camouflage = CamouflageType.Jungle;
 
     [DataField, AutoNetworkedField]

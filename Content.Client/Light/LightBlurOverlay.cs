@@ -10,6 +10,8 @@ public sealed partial class LightBlurOverlay : Overlay
 {
     public override OverlaySpace Space => OverlaySpace.BeforeLighting;
 
+    public override bool DrawOnAdditionalPasses => true;
+
     [Dependency] private IClyde _clyde = default!;
     [Dependency] private IOverlayManager _overlay = default!;
 

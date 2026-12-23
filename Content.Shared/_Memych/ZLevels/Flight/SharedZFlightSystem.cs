@@ -1,0 +1,285 @@
+using Content.Shared._Memych.ZLevels.Core.Components;
+using Content.Shared._Memych.ZLevels.Core.EntitySystems;
+using Content.Shared._Memych.ZLevels.Flight.Components;
+using Content.Shared.Actions;
+using Content.Shared.Audio;
+using Content.Shared.Damage.Systems;
+using Content.Shared.Damage;
+using Content.Shared.DoAfter;
+using Content.Shared.Gravity;
+using Content.Shared.Mobs;
+using Content.Shared.Stunnable;
+using Content.Shared.Toggleable;
+using JetBrains.Annotations;
+using Robust.Shared.Analyzers;
+using Robust.Shared.Serialization;
+
+namespace Content.Shared._Memych.ZLevels.Flight;
+
+public abstract partial class SharedZFlightSystem : EntitySystem
+{
+    [Dependency] private SharedZLevelsSystem _zLevel = default!;
+    [Dependency] private SharedAmbientSoundSystem _ambient = default!;
+    [Dependency] private SharedAppearanceSystem _appearance = default!;
+    [Dependency] private SharedActionsSystem _actions = default!;
+    [Dependency] private SharedDoAfterSystem _doAfter = default!;
+    [Dependency] private SharedGravitySystem _gravity = default!;
+
+    protected EntityQuery<ZPhysicsComponent> ZPhyzQuery;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        ZPhyzQuery = GetEntityQuery<ZPhysicsComponent>();
+
+        SubscribeLocalEvent<ZFlyerComponent, ZLevelChasmAttempt>(OnFlightChasmAttempt);
+        SubscribeLocalEvent<ZFlyerComponent, IsWeightlessEvent>(CheckWeightless);
+        SubscribeLocalEvent<ZFlyerComponent, DamageChangedEvent>(OnDamageDealt);
+        SubscribeLocalEvent<ZFlyerComponent, MobStateChangedEvent>(OnMobStateChanged);
+        SubscribeLocalEvent<ZFlyerComponent, KnockedDownEvent>(OnKnockDowned);
+        SubscribeLocalEvent<ZFlyerComponent, StunnedEvent>(OnStunned);
+        SubscribeLocalEvent<ZPhysicsComponent, FlightStartedEvent>(OnStartFlight);
+        SubscribeLocalEvent<ZPhysicsComponent, FlightStoppedEvent>(OnStopFlight);
+        SubscribeLocalEvent<ZFlyerComponent, GetZVelocityEvent>(OnGetZVelocity);
+        SubscribeLocalEvent<ZFlyerComponent, RefreshVelocityRaiseEvent>(OnRefreshVelocityRaise);
+        SubscribeLocalEvent<ZFlyerComponent, CheckGravityEvent>(OnGetGravity);
+        SubscribeLocalEvent<ControllableFlightComponent, FlightStoppedEvent>(OnControllableFlightStopped);
+        SubscribeLocalEvent<ControllableFlightComponent, FlightStartedEvent>(OnControllableFlightStarted);
+        SubscribeLocalEvent<ControllableFlightComponent, ZFlightActionUp>(OnZLevelUp);
+        SubscribeLocalEvent<ControllableFlightComponent, ZFlightActionDown>(OnZLevelDown);
+        SubscribeLocalEvent<ControllableFlightComponent, ToggleActionEvent>(OnZLevelToggle);
+        SubscribeLocalEvent<ControllableFlightComponent, StartFlightDoAfterEvent>(OnStartFlightDoAfter);
+    }
+
+    private void OnFlightChasmAttempt(Entity<ZFlyerComponent> ent, ref ZLevelChasmAttempt args)
+    {
+        if (!ent.Comp.Active || args.Cancelled)
+            return;
+
+        args.Cancel();
+
+        if (!ZPhyzQuery.TryComp(ent.Owner, out var zPhys))
+            return;
+
+        _zLevel.SetZPosition((ent.Owner, zPhys), 0f);
+
+        if (zPhys.Velocity < 0)
+            _zLevel.SetZVelocity((ent.Owner, zPhys), 0f);
+    }
+
+    private void CheckWeightless(Entity<ZFlyerComponent> ent, ref IsWeightlessEvent args)
+    {
+        if (!ent.Comp.Active || args.Handled)
+            return;
+
+        args.IsWeightless = true;
+        args.Handled = true;
+    }
+
+    private void OnDamageDealt(Entity<ZFlyerComponent> ent, ref DamageChangedEvent args)
+    {
+        if (!args.InterruptsDoAfters)
+            return;
+
+        if (!args.DamageIncreased)
+            return;
+
+        DeactivateFlight((ent, ent));
+    }
+
+    private void OnMobStateChanged(Entity<ZFlyerComponent> ent, ref MobStateChangedEvent args)
+    {
+        DeactivateFlight((ent, ent));
+    }
+
+    private void OnKnockDowned(Entity<ZFlyerComponent> ent, ref KnockedDownEvent args)
+    {
+        DeactivateFlight((ent, ent));
+    }
+
+    private void OnStunned(Entity<ZFlyerComponent> ent, ref StunnedEvent args)
+    {
+        DeactivateFlight((ent, ent));
+    }
+
+    private void OnStartFlight(Entity<ZPhysicsComponent> ent, ref FlightStartedEvent args)
+    {
+        SetTargetHeight(ent.Owner, ent.Comp.CurrentZLevel);
+        StartFlightVisuals(ent.Owner);
+    }
+
+    private void OnStopFlight(Entity<ZPhysicsComponent> ent, ref FlightStoppedEvent args)
+    {
+        StopFlightVisuals(ent.Owner);
+    }
+
+    private void OnGetZVelocity(Entity<ZFlyerComponent> ent, ref GetZVelocityEvent args)
+    {
+        if (!ent.Comp.Active)
+            return;
+
+        var zPhys = args.Target.Comp;
+        var currentPos = zPhys.CurrentZLevel + zPhys.LocalPosition;
+        var targetPos = ent.Comp.TargetMapHeight + 0.2f;
+        var currentVelocity = zPhys.Velocity;
+
+        var distanceToTarget = targetPos - currentPos;
+
+        var targetVelocity = Math.Clamp(distanceToTarget * ent.Comp.FlightSpeed, -ent.Comp.FlightSpeed, ent.Comp.FlightSpeed);
+        var velocityDelta = targetVelocity - currentVelocity;
+
+        var upperBound = ent.Comp.TargetMapHeight + 0.9f;
+        var lowerBound = ent.Comp.TargetMapHeight + 0.1f;
+
+        var newVelocity = currentVelocity + velocityDelta;
+        var nextPos = currentPos + newVelocity;
+
+        if (nextPos > upperBound)
+        {
+            var maxAllowedVelocity = upperBound - currentPos;
+            velocityDelta = maxAllowedVelocity - currentVelocity;
+        }
+        else if (nextPos < lowerBound)
+        {
+            var maxAllowedVelocity = lowerBound - currentPos;
+            velocityDelta = maxAllowedVelocity - currentVelocity;
+        }
+
+        args.VelocityDelta = velocityDelta;
+    }
+
+    private void OnRefreshVelocityRaise(Entity<ZFlyerComponent> ent, ref RefreshVelocityRaiseEvent args)
+    {
+        if (ent.Comp.Active)
+            args.Raise = true;
+    }
+
+    private void OnGetGravity(Entity<ZFlyerComponent> ent, ref CheckGravityEvent args)
+    {
+        if (ent.Comp.Active)
+            args.Gravity *= 0;
+    }
+
+    [PublicAPI]
+    public bool TryActivateFlight(Entity<ZFlyerComponent?> ent, ZPhysicsComponent? zPhys = null)
+    {
+        if (!Resolve(ent, ref ent.Comp, false))
+            return false;
+
+        if (!Resolve(ent, ref zPhys, false))
+            return false;
+
+        if (ent.Comp.Active)
+            return false;
+
+        var ev = new StartFlightAttemptEvent();
+        RaiseLocalEvent(ent, ev);
+
+        if (ev.Cancelled)
+            return false;
+
+        ent.Comp.Active = true;
+        Dirty(ent, ent.Comp);
+
+        zPhys.VelocityRaiseEvent = true;
+
+        _zLevel.UpdateGravityState((ent, zPhys));
+        _zLevel.WakeBody((ent, zPhys));
+
+        RaiseLocalEvent(ent, new FlightStartedEvent());
+        return true;
+    }
+
+    [PublicAPI]
+    public void DeactivateFlight(Entity<ZFlyerComponent?> ent, ZPhysicsComponent? zPhys = null)
+    {
+        if (!Resolve(ent, ref ent.Comp, false))
+            return;
+
+        if (!Resolve(ent, ref zPhys, false))
+            return;
+
+        if (!ent.Comp.Active)
+            return;
+
+        ent.Comp.Active = false;
+        DirtyField(ent, ent.Comp, nameof(ZFlyerComponent.Active));
+
+        _zLevel.RefreshVelocityRaiseEvent((ent, zPhys));
+        _zLevel.UpdateGravityState((ent, zPhys));
+
+        RaiseLocalEvent(ent, new FlightStoppedEvent());
+    }
+
+    [PublicAPI]
+    public void SetTargetHeight(Entity<ZFlyerComponent?> ent, int targetHeight)
+    {
+        if (!Resolve(ent, ref ent.Comp, false))
+            return;
+
+        ent.Comp.TargetMapHeight = targetHeight;
+        DirtyField(ent, ent.Comp, nameof(ZFlyerComponent.TargetMapHeight));
+    }
+
+    private void StartFlightVisuals(Entity<ZFlyerComponent?> ent)
+    {
+        if (!Resolve(ent, ref ent.Comp, false))
+            return;
+
+        _appearance.SetData(ent, FlightVisuals.Active, true);
+        _ambient.SetAmbience(ent, true);
+    }
+
+    private void StopFlightVisuals(Entity<ZFlyerComponent?> ent)
+    {
+        if (!Resolve(ent, ref ent.Comp, false))
+            return;
+
+        _appearance.SetData(ent, FlightVisuals.Active, false);
+        _ambient.SetAmbience(ent, false);
+    }
+}
+
+/// <summary>
+/// Called on an entity when it attempts to start flight mode. Subscribe and cancel this event if you want to cancel your flight for any reason.
+/// </summary>
+public sealed partial class StartFlightAttemptEvent : CancellableEntityEventArgs;
+
+/// <summary>
+/// Called on an entity when it enters flight mode
+/// </summary>
+public sealed partial class FlightStartedEvent : EntityEventArgs;
+
+/// <summary>
+/// Called on an entity when it exits flight mode
+/// </summary>
+public sealed partial class FlightStoppedEvent : EntityEventArgs;
+
+/// <summary>
+/// Instant Action, raising the target flight level by 1
+/// </summary>
+public sealed partial class ZFlightActionUp : InstantActionEvent
+{
+}
+
+/// <summary>
+/// Instant Action, lowering the target flight level by 1
+/// </summary>
+public sealed partial class ZFlightActionDown : InstantActionEvent
+{
+}
+
+[Serializable, NetSerializable]
+public enum FlightVisuals
+{
+    Active,
+}
+
+/// <summary>
+/// DoAfter event for starting flight with a delay
+/// </summary>
+[Serializable, NetSerializable]
+public sealed partial class StartFlightDoAfterEvent : SimpleDoAfterEvent
+{
+}

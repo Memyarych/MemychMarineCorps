@@ -43,6 +43,8 @@ public sealed partial class RMCWeatherSystem
         }
 
         var mapId = Transform(ent).MapID;
+        // One cycle drives every z-level of its network, so gameplay effects must cover them all.
+        GetWeatherNetworkMapIds(mapId, _networkMapIds);
         ent.Comp.EffectCooldown -= delta;
         if (ent.Comp.EffectCooldown <= TimeSpan.Zero && work.Gameplay.Count == 0)
         {
@@ -53,13 +55,12 @@ public sealed partial class RMCWeatherSystem
         for (var count = 0; count < GameplayBatchSize && work.Gameplay.TryDequeue(out var job); count++)
         {
             var (uid, effect) = job;
-            if (TerminatingOrDeleted(uid) ||
-                Paused(uid) ||
-                Transform(uid).MapID != mapId ||
-                !IsWeatherExposed(uid, mapId))
-            {
+            if (TerminatingOrDeleted(uid) || Paused(uid))
                 continue;
-            }
+
+            var entityMapId = Transform(uid).MapID;
+            if (!_networkMapIds.Contains(entityMapId) || !IsWeatherExposed(uid, entityMapId))
+                continue;
 
             switch (effect)
             {
@@ -109,7 +110,7 @@ public sealed partial class RMCWeatherSystem
             var grids = EntityQueryEnumerator<MapGridComponent, DecalGridComponent>();
             while (grids.MoveNext(out var grid, out _, out var decals))
             {
-                if (Transform(grid).MapID != mapId)
+                if (!_networkMapIds.Contains(Transform(grid).MapID))
                     continue;
 
                 foreach (var indices in decals.ChunkCollection.ChunkCollection.Keys)
@@ -121,7 +122,7 @@ public sealed partial class RMCWeatherSystem
             ent.Comp.CleanCooldown = WeatherCleanInterval;
         }
 
-        CleanDecalBatch(work, mapId);
+        CleanDecalBatch(work, _networkMapIds);
     }
 
     private void QueueGameplayEffects(WeatherWork work, RMCWeatherEvent weather)
@@ -222,7 +223,7 @@ public sealed partial class RMCWeatherSystem
         }
     }
 
-    private void CleanDecalBatch(WeatherWork work, MapId mapId)
+    private void CleanDecalBatch(WeatherWork work, HashSet<MapId> mapIds)
     {
         if (work.Decals.Count == 0 && work.Chunks.TryDequeue(out var next))
         {
@@ -241,10 +242,11 @@ public sealed partial class RMCWeatherSystem
         if (work.Decals.Count == 0)
             return;
 
+        var gridMapId = Transform(grid).MapID;
         if (!TryComp(grid, out MapGridComponent? mapGrid) ||
             !TryComp(grid, out DecalGridComponent? decalGrid) ||
             !decalGrid.ChunkCollection.ChunkCollection.TryGetValue(indices, out var chunk) ||
-            Transform(grid).MapID != mapId)
+            !mapIds.Contains(gridMapId))
         {
             work.Decals.Clear();
             return;
@@ -258,7 +260,7 @@ public sealed partial class RMCWeatherSystem
             var coords = new EntityCoordinates(grid, decal.Coordinates);
             if (_mapSystem.TryGetTileRef(grid, mapGrid, coords, out var tile) &&
                 _weather.CanWeatherAffect(grid, mapGrid, tile) &&
-                !IsRMCWeatherBlocked(mapId, _transform.ToMapCoordinates(coords).Position) &&
+                !IsRMCWeatherBlocked(gridMapId, _transform.ToMapCoordinates(coords).Position) &&
                 _random.Prob(CleanDecalChance))
             {
                 _decals.RemoveDecal(grid, decalId);

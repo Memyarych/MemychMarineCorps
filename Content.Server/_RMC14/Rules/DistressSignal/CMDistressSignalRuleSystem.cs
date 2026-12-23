@@ -5,6 +5,7 @@ using Content.Server._RMC14.Nuke;
 using Content.Server._RMC14.Power;
 using Content.Server._RMC14.Stations;
 using Content.Server._RMC14.Xenonids.Hive;
+using Content.Server._Memych.ZLevels.Core;
 using Content.Server.Administration.Logs;
 using Content.Server.Administration.Managers;
 using Content.Server.Chat.Managers;
@@ -156,6 +157,7 @@ public sealed partial class CMDistressSignalRuleSystem : GameRuleSystem<CMDistre
     [Dependency] private SharedRoleSystem _roles = default!;
     [Dependency] private LarvaQueueSystem _larvaQueue = default!;
     [Dependency] private PvsOverrideSystem _pvs = default!;
+    [Dependency] private ZLevelsSystem _zLevels = default!;
 
     private float _marinesPerXeno;
     private bool _autoBalance;

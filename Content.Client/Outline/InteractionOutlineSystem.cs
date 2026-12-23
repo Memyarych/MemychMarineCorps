@@ -4,6 +4,7 @@ using Content.Client.Gameplay;
 using Content.Client.Graphics;
 using Content.Client.Interactable.Components;
 using Content.Client.Viewport;
+using Content.Shared._Memych.ZLevels.Core.EntitySystems;
 using Content.Shared._RMC14.Stealth;
 using Content.Shared.CCVar;
 using Content.Shared.Interaction;
@@ -34,6 +35,8 @@ public sealed partial class InteractionOutlineSystem : EntitySystem
     [Dependency] private IStateManager _stateManager = default!;
     [Dependency] private IUserInterfaceManager _uiManager = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private SharedZLevelsSystem _zLevels = default!;
     [Dependency] private SpriteSystem _sprite = default!;
 
     /// <summary>
@@ -148,16 +151,19 @@ public sealed partial class InteractionOutlineSystem : EntitySystem
         if (_uiManager.CurrentlyHovered is IViewportControl vp
             && _inputManager.MouseScreenPosition.IsValid)
         {
-            var mousePosWorld = vp.PixelToMap(_inputManager.MouseScreenPosition.Position);
+            var mousePos = _inputManager.MouseScreenPosition.Position;
 
             if (vp is ScalingViewport svp)
             {
                 renderScale = svp.CurrentRenderScale;
-                entityToClick = screen.GetClickedEntity(mousePosWorld, svp.Eye);
+                // Follow the z-level the cursor is peeking at (above/below), not just the player's level.
+                var pointerEye = svp.GetZLevelInteractionEye(mousePos);
+                var mousePosWorld = svp.PixelToMap(mousePos, pointerEye);
+                entityToClick = screen.GetClickedEntity(mousePosWorld, pointerEye);
             }
             else
             {
-                entityToClick = screen.GetClickedEntity(mousePosWorld);
+                entityToClick = screen.GetClickedEntity(vp.PixelToMap(mousePos));
             }
         }
         else if (_uiManager.CurrentlyHovered is EntityMenuElement element)
@@ -173,6 +179,21 @@ public sealed partial class InteractionOutlineSystem : EntitySystem
         // RMC14 do not highlight invisible entities
         if (entityToClick is { } hovered && HasComp<EntityActiveInvisibleComponent>(hovered))
             entityToClick = null;
+
+        // Z-levels: do not highlight entities on a peeked level that are behind a solid floor.
+        if (entityToClick is { } hoveredZLevel &&
+            localSession.AttachedEntity is { } attached &&
+            TryComp<TransformComponent>(attached, out var playerXform) &&
+            TryComp<TransformComponent>(hoveredZLevel, out var hoveredXform) &&
+            playerXform.MapUid is { } playerMap &&
+            hoveredXform.MapUid is { } hoveredMap &&
+            playerMap != hoveredMap &&
+            _zLevels.TryGetZLevelOffset(playerMap, hoveredMap, out var zOffset) &&
+            zOffset != 0 &&
+            !_zLevels.IsPeekingAtLevel(attached, _transform.GetMapCoordinates(hoveredZLevel, hoveredXform)))
+        {
+            entityToClick = null;
+        }
 
         var inRange = false;
         if (localSession.AttachedEntity != null && !Deleted(entityToClick))

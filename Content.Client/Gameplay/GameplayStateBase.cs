@@ -213,16 +213,21 @@ namespace Content.Client.Gameplay
             EntityUid? entityToClick = null;
             if (args.Viewport is IViewportControl vp && kArgs.PointerLocation.IsValid)
             {
-                var mousePosWorld = vp.PixelToMap(kArgs.PointerLocation.Position);
+                MapCoordinates mousePosWorld;
 
                 if (vp is ScalingViewport svp)
                 {
-                    entityToClick = GetClickedEntity(mousePosWorld, svp.Eye);
+                    // When peeking up/down, the cursor targets the focused z-level instead of the player's map.
+                    var pointerEye = svp.GetZLevelInteractionEye(kArgs.PointerLocation.Position);
+                    mousePosWorld = svp.PixelToMap(kArgs.PointerLocation.Position, pointerEye);
+                    entityToClick = GetClickedEntity(mousePosWorld, pointerEye);
                 }
                 else
                 {
+                    mousePosWorld = vp.PixelToMap(kArgs.PointerLocation.Position);
                     entityToClick = GetClickedEntity(mousePosWorld);
                 }
+
                 var transformSystem = _entitySystemManager.GetEntitySystem<SharedTransformSystem>();
                 var mapSystem = _entitySystemManager.GetEntitySystem<MapSystem>();
 

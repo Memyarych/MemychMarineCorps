@@ -4,6 +4,9 @@
   components:
   - type: RMCPlanetMapPrototype
     map: /Maps/_RMC14/lv624.yml
+    mapsAbove:
+    - Maps/_Memych/Planets/LV624/lv624Z1.yml
+    - Maps/_Memych/Planets/LV624/lv624Z2.yml
     camouflage: Jungle
     specialFaxes:
       Liaison: RMCPaperWeYaLiaisonBriefingLV624
@@ -72,6 +75,9 @@
   components:
   - type: RMCPlanetMapPrototype
     map: /Maps/_RMC14/solaris.yml
+    mapsAbove:
+    - Maps/_Memych/Planets/Solaris/solarisZ1.yml
+    - Maps/_Memych/Planets/Solaris/solarisZ2.yml
     camouflage: Desert
     announcements:
     - text: rmc-announcement-planet-solaris
@@ -166,6 +172,9 @@
   components:
   - type: RMCPlanetMapPrototype
     map: /Maps/_RMC14/shiva.yml
+    mapsAbove:
+    - Maps/_Memych/Planets/Shiva/shivaZ1.yml
+    - Maps/_Memych/Planets/Shiva/shivaZ2.yml
     camouflage: Snow
     specialFaxes:
       Liaison: RMCPaperWeYaLiaisonBriefingShivas
@@ -443,6 +452,9 @@
   components:
   - type: RMCPlanetMapPrototype
     map: /Maps/_RMC14/kutjevo.yml
+    mapsAbove:
+    - Maps/_Memych/Planets/Kutjevo/kutjevoZ1.yml
+    - Maps/_Memych/Planets/Kutjevo/kutjevoZ2.yml
     camouflage: Desert
     announcements:
     - text: rmc-announcement-planet-kutjevo
@@ -477,6 +489,9 @@
   components:
   - type: RMCPlanetMapPrototype
     map: /Maps/_RMC14/chances.yml
+    mapsAbove:
+    - Maps/_Memych/Planets/Chances/chancesZ1.yml
+    - Maps/_Memych/Planets/Chances/chancesZ2.yml
     camouflage: Classic
     specialFaxes:
       Liaison: RMCPaperWeYaLiaisonBriefingChances

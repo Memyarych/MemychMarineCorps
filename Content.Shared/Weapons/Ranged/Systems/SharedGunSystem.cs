@@ -5,6 +5,7 @@ using Content.Shared._RMC14.Attachable.Systems;
 using Content.Shared._RMC14.CCVar;
 using Content.Shared._RMC14.Emplacements;
 using Content.Shared._RMC14.Random;
+using Content.Shared._Memych.ZLevels.Throwing;
 using Content.Shared._RMC14.Weapons.Ranged;
 using Content.Shared._RMC14.Weapons.Ranged.Flamer;
 using Content.Shared._RMC14.Weapons.Ranged.Prediction;
@@ -576,6 +577,7 @@ public abstract partial class SharedGunSystem : EntitySystem
         ICommonSession? userSession = null)
     {
         userImpulse = true;
+        var zShotDirection = GetZLevelShotDirection(user);
 
         if (user != null)
         {
@@ -830,6 +832,9 @@ public abstract partial class SharedGunSystem : EntitySystem
                     throw new ArgumentOutOfRangeException();
             }
         }
+
+        if (zShotDirection != 0)
+            TagZLevelProjectiles(shotProjectiles, zShotDirection);
 
         RaiseLocalEvent(gunUid, new AmmoShotEvent()
         {

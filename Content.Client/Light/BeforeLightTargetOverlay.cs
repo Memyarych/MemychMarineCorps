@@ -11,6 +11,8 @@ public sealed partial class BeforeLightTargetOverlay : Overlay
 {
     public override OverlaySpace Space => OverlaySpace.BeforeLighting;
 
+    public override bool DrawOnAdditionalPasses => true;
+
     [Dependency] private IClyde _clyde = default!;
 
     public IRenderTexture EnlargedLightTarget = default!;

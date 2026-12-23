@@ -26,6 +26,10 @@ namespace Content.Client.Atmos.Overlays
         private readonly SharedTransformSystem _xformSys;
 
         public override OverlaySpace Space => OverlaySpace.WorldSpaceEntities | OverlaySpace.WorldSpaceBelowWorld;
+
+        // Gas/fire belong to the map being rendered, so they are drawn on every stacked z-level pass.
+        public override bool DrawOnAdditionalPasses => true;
+
         private readonly ShaderInstance _shader;
 
         // Gas overlays

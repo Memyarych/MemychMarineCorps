@@ -37,7 +37,7 @@
     radius: 10
     softness: 1
     # RMC14: Keep the light source outside the wall occluder.
-    offset: "0, -0.49"
+    offset: "0, 0"
     # RMC14
   - type: Damageable
     damageContainer: Inorganic

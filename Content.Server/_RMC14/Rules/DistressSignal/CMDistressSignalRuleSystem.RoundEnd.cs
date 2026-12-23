@@ -333,12 +333,7 @@ public sealed partial class CMDistressSignalRuleSystem
         if (result == DistressSignalRuleResult.MajorMarineVictory)
         {
             if (rule.XenoMap is { } xenoMap)
-            {
-                var rmcAmbientComp = EnsureComp<RMCAmbientLightComponent>(xenoMap);
-                var rmcAmbientEffectComp = EnsureComp<RMCAmbientLightEffectsComponent>(xenoMap);
-                var colorSequence = _rmcAmbientLight.ProcessPrototype(rmcAmbientEffectComp.Sunrise);
-                _rmcAmbientLight.SetColor((xenoMap, rmcAmbientComp), colorSequence, _sunriseDuration);
-            }
+                ApplyPlanetAmbientLight(xenoMap, sunrise: true, _sunriseDuration);
 
             var ares = _aresCore.EnsureMarineARES();
             _marineAnnounce.AnnounceRadio(ares,

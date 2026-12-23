@@ -1,4 +1,5 @@
 ﻿using System.Linq;
+using Content.Server._Memych.ZLevels.Core;
 using Content.Server.Administration;
 using Content.Shared._RMC14.Light;
 using Content.Shared.Administration;
@@ -15,6 +16,9 @@ public sealed partial class RMCAmbientLightCommand : EntitySystem
     [Dependency] private RMCAmbientLightSystem _lightSystem = default!;
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private IPrototypeManager _prototype = default!;
+    [Dependency] private ZLevelsSystem _zLevels = default!;
+
+    private readonly List<EntityUid> _lightTargets = new();
 
     public override void Initialize()
     {
@@ -43,8 +47,6 @@ public sealed partial class RMCAmbientLightCommand : EntitySystem
         if (!EntityUid.TryParse(args[0], out var gridUid))
             return;
 
-        _entityManager.EnsureComponent<RMCAmbientLightComponent>(gridUid, out var rmcLight);
-
         //Color string parsing
         Color colorHex = default;
         if (!args[1].Equals("null"))
@@ -70,7 +72,15 @@ public sealed partial class RMCAmbientLightCommand : EntitySystem
             }
         }
 
-        _lightSystem.SetColor((gridUid, rmcLight), colorHex, duration);
+        // Apply to every z-level of the target's network so lighting stays in sync vertically.
+        _lightTargets.Clear();
+        _zLevels.CollectZNetworkMaps(gridUid, _lightTargets);
+
+        foreach (var target in _lightTargets)
+        {
+            _entityManager.EnsureComponent<RMCAmbientLightComponent>(target, out var rmcLight);
+            _lightSystem.SetColor((target, rmcLight), colorHex, duration);
+        }
     }
 
     private CompletionResult RMCLightCompletion(IConsoleShell shell, string[] args)
@@ -95,8 +105,6 @@ public sealed partial class RMCAmbientLightCommand : EntitySystem
 
         if (!EntityUid.TryParse(args[0], out var gridUid))
             return;
-
-        _entityManager.EnsureComponent<RMCAmbientLightComponent>(gridUid, out var rmcLight);
 
         //Color Proto parsing
         DatasetPrototype? colorDataset = null;
@@ -127,7 +135,15 @@ public sealed partial class RMCAmbientLightCommand : EntitySystem
             }
         }
 
-        _lightSystem.SetColor((gridUid, rmcLight), colors, duration);
+        // Apply to every z-level of the target's network so lighting stays in sync vertically.
+        _lightTargets.Clear();
+        _zLevels.CollectZNetworkMaps(gridUid, _lightTargets);
+
+        foreach (var target in _lightTargets)
+        {
+            _entityManager.EnsureComponent<RMCAmbientLightComponent>(target, out var rmcLight);
+            _lightSystem.SetColor((target, rmcLight), colors, duration);
+        }
     }
 
     private CompletionResult RMCLightSequenceCompletion(IConsoleShell shell, string[] args)

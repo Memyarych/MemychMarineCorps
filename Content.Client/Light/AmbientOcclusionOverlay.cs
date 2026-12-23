@@ -28,6 +28,8 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowEntities;
 
+    public override bool DrawOnAdditionalPasses => true;
+
     private IRenderTexture? _aoTarget;
     private IRenderTexture? _aoBlurBuffer;
     private List<Entity<MapGridComponent>> _cachedGrids = new();

@@ -8,6 +8,10 @@ public sealed class HalfNightVisionBrightnessOverlay : Overlay
 {
     public override OverlaySpace Space => OverlaySpace.BeforeLighting;
 
+    // Brightness must be applied to every stacked z-level pass, otherwise only the current
+    // level is brightened and lower/upper levels stay dark.
+    public override bool DrawOnAdditionalPasses => true;
+
     protected override void Draw(in OverlayDrawArgs args)
     {
         if (args.DrawingHandle is not DrawingHandleWorld worldHandle)

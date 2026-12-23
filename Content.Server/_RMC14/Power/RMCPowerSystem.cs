@@ -5,6 +5,7 @@ using Content.Server.Popups;
 using Content.Server.Power.Components;
 using Content.Server.Power.EntitySystems;
 using Content.Server.PowerCell;
+using Content.Server._Memych.ZLevels.Core;
 using Content.Shared._RMC14.Areas;
 using Content.Shared._RMC14.CCVar;
 using Content.Shared._RMC14.Power;
@@ -70,9 +71,15 @@ public sealed partial class RMCPowerSystem : SharedRMCPowerSystem
         SubscribeLocalEvent<RMCPowerReceiverComponent, PowerChangedEvent>(OnReceiverPowerChanged);
         SubscribeLocalEvent<RMCPowerUsageDisplayComponent, ExaminedEvent>(OnUsageDisplayEvent);
         SubscribeLocalEvent<RMCPortableGeneratorComponent,RMCGeneratorEmpty>(OnGeneratorEmpty);
+        SubscribeLocalEvent<ZLevelMapNetworkUpdatedEvent>(OnZLevelNetworkUpdated);
 
         Subs.CVar(_config, RMCCVars.RMCPowerUpdateEverySeconds, v => _updateEvery = TimeSpan.FromSeconds(v), true);
         Subs.CVar(_config, RMCCVars.RMCPowerLoadMultiplier, v => _powerLoadMultiplier = v, true);
+    }
+
+    private void OnZLevelNetworkUpdated(ref ZLevelMapNetworkUpdatedEvent ev)
+    {
+        RecalculatePower();
     }
 
     private void OnUsageDisplayEvent(Entity<RMCPowerUsageDisplayComponent> ent, ref ExaminedEvent args)
@@ -249,10 +256,10 @@ public sealed partial class RMCPowerSystem : SharedRMCPowerSystem
         UpdateOverloadedReactorFeedback(_timing.CurTime);
 
         _toRemove.Clear();
-        foreach (var (map, apcs) in _apcs)
+        foreach (var (powerNet, apcs) in _apcs)
         {
-            if (TerminatingOrDeleted(map))
-                _toRemove.Add(map);
+            if (TerminatingOrDeleted(powerNet))
+                _toRemove.Add(powerNet);
 
             apcs.Clear();
         }
@@ -276,8 +283,12 @@ public sealed partial class RMCPowerSystem : SharedRMCPowerSystem
                 continue;
             }
 
-            ref var mapPower = ref CollectionsMarshal.GetValueRefOrAddDefault(power, map, out _);
-            mapPower += generator.Watts;
+            var powerNet = GetPowerNet(map);
+            if (!powerNet.IsValid())
+                continue;
+
+            ref var netWatts = ref CollectionsMarshal.GetValueRefOrAddDefault(power, powerNet, out _);
+            netWatts += generator.Watts;
         }
 
         var areas = EntityQueryEnumerator<RMCAreaPowerComponent>();
@@ -295,6 +306,10 @@ public sealed partial class RMCPowerSystem : SharedRMCPowerSystem
                 if (xform.MapUid is not { } map)
                     continue;
 
+                var powerNet = GetPowerNet(map);
+                if (!powerNet.IsValid())
+                    continue;
+
                 if (!_apcQuery.TryComp(apc, out var apcComp))
                     continue;
 
@@ -306,7 +321,7 @@ public sealed partial class RMCPowerSystem : SharedRMCPowerSystem
                     cell = (cellId.Value, battery);
                 }
 
-                _apcs.GetOrNew(map).Add(((apc, apcComp, xform), cell));
+                _apcs.GetOrNew(powerNet).Add(((apc, apcComp, xform), cell));
             }
 
             foreach (var remove in _toRemove)
@@ -320,10 +335,22 @@ public sealed partial class RMCPowerSystem : SharedRMCPowerSystem
             _toRemove.Clear();
         }
 
-        foreach (var (map, apcList) in _apcs)
+        _toRemove.Clear();
+        foreach (var (powerNet, apcList) in _apcs)
+        {
+            if (apcList.Count == 0 || TerminatingOrDeleted(powerNet))
+                _toRemove.Add(powerNet);
+        }
+
+        foreach (var remove in _toRemove)
+        {
+            _apcs.Remove(remove);
+        }
+
+        foreach (var (powerNet, apcList) in _apcs)
         {
             var wattsPer = 0f;
-            if (power.TryGetValue(map, out var watts))
+            if (power.TryGetValue(powerNet, out var watts))
                 wattsPer = watts / apcList.Count;
 
             var apcs = CollectionsMarshal.AsSpan(apcList);

@@ -378,6 +378,7 @@
     xenoVisible: true
   - type: CanBeLarvaQueued
   - type: XenoLastStandable
+  - type: ZPhysics
 # - type: RMCEquippedStorageOpenOnInteract - TODO RMC14 to use with xeno backpacks
 
 - type: entity

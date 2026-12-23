@@ -1,0 +1,40 @@
+- type: entity
+  id: MemychPlanetTyrargoRift
+  name: Tyrargo Rift
+  components:
+  - type: RMCPlanetMapPrototype
+    map: /Maps/_Memych/Planets/Tyrargo/tyrargoZ0.yml
+    mapsAbove:
+    - Maps/_Memych/Planets/Tyrargo/tyrargoZ1.yml
+    mapsBelow:
+    - Maps/_Memych/Planets/Tyrargo/tyrargoZ-1.yml
+    camouflage: Urban
+    specialFaxes:
+      Liaison: RMCPaperWeYaLiaisonBriefingLV624
+    announcements:
+    - text: memych-announcement-planet-tyrargo
+    smallHostVariants:
+    - RMCMobSmallHostFarwa
+    - CMMobSmallHostMonkey
+    - CMMobSmallHostKobold
+    - RMCMobSmallHostNeaera
+    - RMCMobSmallHostStok
+    survivorJobVariants:
+      CMSurvivor:
+      - CMSurvivor: -1
+      - RMCSurvivorCivilianUnique: 1
+      - RMCSurvivorHybrisaTMCCMiner: -1
+      - CMSurvivorPriest: 1
+      CMSurvivorCorporate:
+      - CMSurvivorLV624CorporateLiaison: 2
+      CMSurvivorDoctor:
+      - CMSurvivorLV624MedicalTechnician: 3
+      CMSurvivorEngineer:
+      - CMSurvivorLV624Engineer: 2
+      - CMSurvivorLV624CargoTechnician: 2
+      CMSurvivorSecurity:
+      - CMSurvivorGoon: 2
+      - CMSurvivorCMBDeputy: 2
+      - CMSurvivorLV624SecurityGuard: 2
+      CMSurvivorScientist:
+      - CMSurvivorLV624Archeologist: 2

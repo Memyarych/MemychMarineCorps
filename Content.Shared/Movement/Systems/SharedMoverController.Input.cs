@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Shared._Memych.ZLevels.Core.Components;
 using Content.Shared.Alert;
 using Content.Shared.CCVar;
 using Content.Shared.Follower.Components;
@@ -266,11 +267,12 @@ namespace Content.Shared.Movement.Systems
                 return;
             }
 
-            var oldMapId = args.OldMapId;
-            var mapId = args.Transform.MapUid;
+            var oldMap = args.OldMapId;
+            var newMap = args.Transform.MapUid;
 
-            // If we change maps then reset eye rotation entirely.
-            if (oldMapId != mapId)
+            // If we change maps then reset eye rotation entirely, unless we are just moving between
+            // z-levels of the same network, where the player's view direction should be preserved.
+            if (oldMap != newMap && !AreMapsInSameZLevelNetwork(oldMap, newMap))
             {
                 entity.Comp.RelativeEntity = relative;
                 entity.Comp.TargetRelativeRotation = Angle.Zero;
@@ -294,6 +296,24 @@ namespace Content.Shared.Movement.Systems
 
             entity.Comp.LerpTarget = TimeSpan.FromSeconds(InputMoverComponent.LerpTime) + Timing.CurTime;
             Dirty(entity.Owner, entity.Comp);
+        }
+
+        /// <summary>
+        ///     Z-levels: true when both maps belong to the same z-level network, so moving between them
+        ///     is a vertical transition rather than a regular map change.
+        /// </summary>
+        private bool AreMapsInSameZLevelNetwork(EntityUid? mapA, EntityUid? mapB)
+        {
+            if (mapA is not { } a || mapB is not { } b)
+                return false;
+
+            if (a == b)
+                return true;
+
+            return TryComp<ZLevelMapComponent>(a, out var zMapA) &&
+                   TryComp<ZLevelMapComponent>(b, out var zMapB) &&
+                   zMapA.NetworkUid.IsValid() &&
+                   zMapA.NetworkUid == zMapB.NetworkUid;
         }
 
         // RMC14

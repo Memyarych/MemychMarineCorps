@@ -30,6 +30,8 @@ public sealed partial class RoofOverlay : Overlay
 
     public override OverlaySpace Space => OverlaySpace.BeforeLighting;
 
+    public override bool DrawOnAdditionalPasses => true;
+
     public const int ContentZIndex = BeforeLightTargetOverlay.ContentZIndex + 1;
 
     public RoofOverlay(IEntityManager entManager)

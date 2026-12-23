@@ -244,6 +244,13 @@ namespace Content.Client.ContextMenu.UI
                     continue;
                 }
 
+                // Z-levels: drop entities that ended up behind a solid floor while the menu is open.
+                if (_verbSystem.IsHiddenByZLevel(player, entity))
+                {
+                    RemoveEntity(entity);
+                    continue;
+                }
+
                 if ((visibility & MenuVisibility.NoFov) == MenuVisibility.NoFov)
                     continue;
 

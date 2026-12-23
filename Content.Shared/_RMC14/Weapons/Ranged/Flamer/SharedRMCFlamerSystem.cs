@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
+using Content.Shared._Memych.ZLevels.Core.EntitySystems;
 using Content.Shared._RMC14.Atmos;
 using Content.Shared._RMC14.Vehicle;
 using Content.Shared._RMC14.Attachable.Components;
@@ -58,6 +59,7 @@ public abstract partial class SharedRMCFlamerSystem : EntitySystem
     [Dependency] private RMCReagentSystem _reagent = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private RMCProjectileSystem _projectile = default!;
+    [Dependency] private SharedZLevelsSystem _zLevels = default!;
 
     public override void Initialize()
     {
@@ -827,13 +829,24 @@ public abstract partial class SharedRMCFlamerSystem : EntitySystem
                 if (time >= tile.At)
                 {
                     comp.Tiles.Remove(tile);
-                    var fire = Spawn(comp.Spawn, tile.Coordinates);
+
+                    var spawnCoordinates = tile.Coordinates;
+                    if (_zLevels.TryGetOpenSpaceDrop(spawnCoordinates, out var landing))
+                    {
+                        // The flame fell through an open-space tile; spawn it on the floor below instead.
+                        if (landing is not { } floorCoordinates)
+                            continue;
+
+                        spawnCoordinates = floorCoordinates;
+                    }
+
+                    var fire = Spawn(comp.Spawn, spawnCoordinates);
 
                     EnsureComp<DamageOnCollideComponent>(fire, out var collide);
                     _onCollide.SetChain((fire, collide), comp.Chain.Value);
 
                     // check for any fires on the same tile other than the one we just spawned, and delete them
-                    if (_rmcMap.HasAnchoredEntityEnumerator<TileFireComponent>(_transform.ToCoordinates(fire, tile.Coordinates), out var oldTileFire)
+                    if (_rmcMap.HasAnchoredEntityEnumerator<TileFireComponent>(_transform.ToCoordinates(fire, spawnCoordinates), out var oldTileFire)
                         && oldTileFire.Owner.Id != fire.Id)
                     {
                         QueueDel(oldTileFire);

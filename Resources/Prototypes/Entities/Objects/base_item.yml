@@ -51,6 +51,7 @@
   # RMC14
   - type: DestroyedByExplosion
     isExplodable: false # Not parity, but we opt in for now instead of opt out.
+  - type: ZPhysics
 
 - type: entity
   name: "storage item"

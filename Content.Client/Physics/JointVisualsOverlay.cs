@@ -13,6 +13,9 @@ public sealed class JointVisualsOverlay : Overlay
 {
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowFOV;
 
+    // Joints are map content, so they are drawn on every stacked z-level pass.
+    public override bool DrawOnAdditionalPasses => true;
+
     private IEntityManager _entManager;
 
     public JointVisualsOverlay(IEntityManager entManager)

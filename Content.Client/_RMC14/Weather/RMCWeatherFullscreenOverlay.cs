@@ -1,15 +1,16 @@
 using System.Numerics;
 using Content.Client.Weather;
+using Content.Client.Viewport;
 using Content.Shared._RMC14.Admin.AdminGhost;
 using Content.Shared._RMC14.Weather;
 using Content.Shared.Ghost;
 using Content.Shared.Light.Components;
 using Content.Shared.Mobs.Components;
-using Content.Shared.Weather;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Shared.Enums;
+using Robust.Shared.Graphics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
@@ -44,6 +45,11 @@ public sealed class RMCWeatherFullscreenOverlay : Overlay
 
     public override OverlaySpace Space => OverlaySpace.WorldSpace;
 
+    // Z-levels render several maps into the viewport in stacked passes, so the weather blocker must
+    // also draw in the final additional pass. Otherwise the upper floor is rendered on top of the
+    // blocker and stays fully visible during weather.
+    public override bool DrawOnAdditionalPasses => true;
+
     public RMCWeatherFullscreenOverlay(
         IEntityManager entity,
         IPlayerManager player,
@@ -68,6 +74,21 @@ public sealed class RMCWeatherFullscreenOverlay : Overlay
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
+        // Draw only in the final pass, after every stacked z-level has been rendered, so the blocker
+        // covers the whole composited scene and its fade state only advances once per frame.
+        if (!args.Viewport.IsFinalPass)
+            return false;
+
+        // The personal overlay only belongs to the local player's main viewport. Secondary viewports
+        // (security cameras, monitors, ...) render their own eyes and must not inherit the player's
+        // weather effect.
+        if (_player.LocalEntity is not { } localPlayer ||
+            !_entity.TryGetComponent(localPlayer, out EyeComponent? playerEye) ||
+            !IsLocalPlayerViewport(args, playerEye.Eye))
+        {
+            return false;
+        }
+
         // Smooth the local personal overlay in and out as Robust weather alpha changes.
         var targetAlpha = 0f;
         _targetOverlay = RMCWeatherScreenOverlay.None;
@@ -124,13 +145,17 @@ public sealed class RMCWeatherFullscreenOverlay : Overlay
             !_entity.HasComponent<MobStateComponent>(player) ||
             !_entity.TryGetComponent(player, out TransformComponent? playerXform) ||
             !_entity.TryGetComponent(player, out EyeComponent? eye) ||
-            args.Viewport.Eye != eye.Eye ||
             playerXform.MapUid is not { } mapUid ||
-            playerXform.GridUid is not { } gridUid ||
-            playerXform.MapID != args.MapId)
+            playerXform.GridUid is not { } gridUid)
         {
             return false;
         }
+
+        // The local player's viewport can render stacked z-level passes (including a lower level as
+        // the final pass), so main viewport passes are marked on the z-level eye. Unstacked passes
+        // still compare against the player's eye directly.
+        if (!IsLocalPlayerViewport(args, eye.Eye))
+            return false;
 
         if (!RMCWeatherOverlayHelpers.TryGetCurrentMapOverlay(_entity, playerXform.MapID, out var overlayContext))
             return false;
@@ -146,6 +171,14 @@ public sealed class RMCWeatherFullscreenOverlay : Overlay
             clearHalfSize.Y > 0f &&
             fullHalfSize.X > clearHalfSize.X &&
             fullHalfSize.Y > clearHalfSize.Y;
+    }
+
+    private static bool IsLocalPlayerViewport(in OverlayDrawArgs args, IEye playerEye)
+    {
+        if (args.Viewport.Eye is ScalingViewport.ZEye zEye)
+            return zEye.MainViewport;
+
+        return args.Viewport.Eye == playerEye;
     }
 
     private bool IsExposedToWeather(EntityUid player, TransformComponent playerXform, EntityUid gridUid)

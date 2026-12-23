@@ -24,6 +24,9 @@ public sealed partial class ParallaxOverlay : Overlay
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowWorld;
 
+    // The lowest rendered level draws the parallax backdrop even when it is an additional pass.
+    public override bool DrawOnAdditionalPasses => true;
+
     public ParallaxOverlay()
     {
         ZIndex = ParallaxSystem.ParallaxZIndex;
@@ -37,7 +40,8 @@ public sealed partial class ParallaxOverlay : Overlay
         if (args.MapId == MapId.Nullspace || _entManager.HasComponent<BiomeComponent>(_mapSystem.GetMapOrInvalid(args.MapId)))
             return false;
 
-        return true;
+        // The backdrop sits behind every stacked level, so it is drawn only in the first (lowest) pass.
+        return args.Viewport.IsFirstPass;
     }
 
     protected override void Draw(in OverlayDrawArgs args)

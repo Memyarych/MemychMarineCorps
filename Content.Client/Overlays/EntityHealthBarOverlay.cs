@@ -38,6 +38,10 @@ public sealed class EntityHealthBarOverlay : Overlay
 
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowFOV;
+
+    // Health bars follow the entities on the map being rendered, including lower z-levels.
+    public override bool DrawOnAdditionalPasses => true;
+
     public HashSet<string> DamageContainers = new();
     public ProtoId<HealthIconPrototype>? StatusIcon;
 
@@ -121,8 +125,13 @@ public sealed class EntityHealthBarOverlay : Overlay
             // Hardcoded width of the progress bar because it doesn't match the texture.
             const float startX = 8f;
             var endX = widthOfMob - 8f;
+            if (!float.IsFinite(endX) || endX < startX)
+                endX = startX;
 
             var xProgress = (endX - startX) * deathProgress.ratio + startX;
+            xProgress = float.IsFinite(xProgress)
+                ? float.Clamp(xProgress, startX, endX)
+                : startX;
 
             var boxBackground = new Box2(new Vector2(startX, 0f) / EyeManager.PixelsPerMeter, new Vector2(endX, 3f) / EyeManager.PixelsPerMeter);
             boxBackground = boxBackground.Translated(position);
@@ -155,7 +164,7 @@ public sealed class EntityHealthBarOverlay : Overlay
                 return (1, false);
 
             var ratio = 1 - ((FixedPoint2)(dmg.TotalDamage / threshold)).Float();
-            return (ratio, false);
+            return (ClampRatio(ratio), false);
         }
 
         if (_mobStateSystem.IsCritical(uid, component))
@@ -168,10 +177,19 @@ public sealed class EntityHealthBarOverlay : Overlay
 
             var ratio = 1 - ((dmg.TotalDamage - critThreshold) / (deadThreshold - critThreshold)).Value.Float();
 
-            return (ratio, true);
+            return (ClampRatio(ratio), true);
         }
 
         return (0, true);
+    }
+
+    /// <summary>
+    /// Damage and mob state are separate networked components, so a client can briefly see damage above
+    /// the current state's threshold (for example right after a kill). Keep the bar inside its box anyway.
+    /// </summary>
+    private static float ClampRatio(float ratio)
+    {
+        return float.IsFinite(ratio) ? float.Clamp(ratio, 0f, 1f) : 0f;
     }
 
     public Color GetProgressColor(float progress, bool crit)

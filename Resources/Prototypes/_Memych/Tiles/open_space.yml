@@ -1,0 +1,28 @@
+- type: tile
+  id: OpenSpace
+  name: open-space
+  sprite: /Textures/_RMC14/Tiles/shuttle/invisible.png
+  editorHidden: false
+  edgeSpritePriority: 10000
+  isSubfloor: true
+  isSpace: true          # treated as space: no floor, entities fall through  
+  transparent: true      # lets the level below render through  
+  openSpace: true        # no floor: z-physics falls through to the level below
+  sturdy: false
+  weather: true
+  blockAnchoring: true
+  blockConstruction: true
+  weedsSpreadable: false
+  thermalConductivity: 0.4
+  heatCapacity: 700000
+  baseTurf: Space
+  indestructible: true
+
+# Same see-through opening, but with a solid (invisible) floor: the level below is
+# rendered and can be examined/shot through, while entities stand on it and cannot fall.
+- type: tile
+  id: OpenSpaceNoFall
+  parent: OpenSpace
+  name: open-space-no-fall
+  isSpace: false
+  openSpace: false

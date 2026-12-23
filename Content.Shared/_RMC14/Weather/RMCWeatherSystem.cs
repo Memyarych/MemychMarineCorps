@@ -8,6 +8,7 @@ using Content.Shared._RMC14.Light;
 using Content.Shared._RMC14.Xenonids;
 using Content.Shared._RMC14.Xenonids.Acid;
 using Content.Shared._RMC14.Xenonids.Announce;
+using Content.Shared._Memych.ZLevels.Core.EntitySystems;
 using Content.Shared.Ghost;
 using Content.Shared.Light.Components;
 using Content.Shared.Light.EntitySystems;
@@ -58,6 +59,10 @@ public sealed partial class RMCWeatherSystem : EntitySystem
     [Dependency] private SharedMarineAnnounceSystem _marineAnnounce = default!;
     [Dependency] private SharedXenoAnnounceSystem _xenoAnnounce = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private SharedZLevelsSystem _zLevels = default!;
+
+    private readonly List<EntityUid> _networkMapUids = new();
+    private readonly HashSet<MapId> _networkMapIds = new();
 
     private EntityQuery<BlockWeatherComponent> _blockQuery;
     // RMC weather blockers can protect only part of a tile, so cache the lookup set for point-in-bounds checks.
@@ -246,7 +251,7 @@ public sealed partial class RMCWeatherSystem : EntitySystem
         var weatherQuery = EntityQueryEnumerator<RMCWeatherCycleComponent>();
         while (weatherQuery.MoveNext(out var uid, out var cycle))
         {
-            if (Transform(uid).MapID != mapId ||
+            if (!AreMapsInSameNetwork(mapId, Transform(uid).MapID) ||
                 cycle.State != RMCWeatherCycleState.Running ||
                 cycle.CurrentScreenOverlay == RMCWeatherScreenOverlay.None ||
                 (byte) cycle.CurrentScreenOverlay <= (byte) overlay)
@@ -269,7 +274,7 @@ public sealed partial class RMCWeatherSystem : EntitySystem
         var weatherQuery = EntityQueryEnumerator<RMCWeatherCycleComponent>();
         while (weatherQuery.MoveNext(out var uid, out var cycle))
         {
-            if (Transform(uid).MapID != mapId ||
+            if (!AreMapsInSameNetwork(mapId, Transform(uid).MapID) ||
                 cycle.State != RMCWeatherCycleState.Running ||
                 cycle.CurrentScreenOverlay == RMCWeatherScreenOverlay.None)
             {
@@ -299,17 +304,25 @@ public sealed partial class RMCWeatherSystem : EntitySystem
         if (!_random.Prob(weatherEvent.LightningChance))
             return;
 
-        EnsureComp<RMCAmbientLightComponent>(ent, out var lightComp);
-        EnsureComp<MapLightComponent>(ent, out var mapLightComp);
-
-        // The lightning color sequences animate black to black, so skip if something else is already driving light.
-        if (lightComp.IsAnimating || mapLightComp.AmbientLightColor != Color.Black)
-            return;
-
         var lightningEffect = _rmcLight.ProcessPrototype(_random.Pick(weatherEvent.LightningEffects));
-        _rmcLight.SetColor((ent, lightComp), lightningEffect, weatherEvent.LightningDuration);
+        var sound = _audio.ResolveSound(weatherEvent.LightningSound);
 
-        _audio.PlayGlobal(_audio.ResolveSound(weatherEvent.LightningSound), Filter.BroadcastMap(Transform(ent).MapID), true);
+        // Flash every level of the network with the same sequence so the storm looks synchronized.
+        GetWeatherNetworkMapUids(Transform(ent).MapID, _networkMapUids);
+        foreach (var mapUid in _networkMapUids)
+        {
+            EnsureComp<RMCAmbientLightComponent>(mapUid, out var lightComp);
+            EnsureComp<MapLightComponent>(mapUid, out var mapLightComp);
+
+            // The lightning color sequences animate black to black, so skip if something else is already driving light.
+            if (lightComp.IsAnimating || mapLightComp.AmbientLightColor != Color.Black)
+                continue;
+
+            _rmcLight.SetColor((mapUid, lightComp), lightningEffect, weatherEvent.LightningDuration);
+
+            if (TryComp<MapComponent>(mapUid, out var map))
+                _audio.PlayGlobal(sound, Filter.BroadcastMap(map.MapId), true);
+        }
     }
 
     public override void Update(float frameTime)
@@ -482,7 +495,15 @@ public sealed partial class RMCWeatherSystem : EntitySystem
         ent.Comp.AdminForcedEvent = adminForced;
         // One-shot weather interactions, like acid dilution, key off this to avoid shrinking every effect tick.
         ent.Comp.EventSequence++;
-        _weather.SetWeather(mapId, weatherProto, endTime);
+
+        // Apply the same prototype and end time to every z-level so the storm is synchronized vertically.
+        GetWeatherNetworkMapUids(mapId, _networkMapUids);
+        foreach (var uid in _networkMapUids)
+        {
+            if (TryComp<MapComponent>(uid, out var map))
+                _weather.SetWeather(map.MapId, weatherProto, endTime);
+        }
+
         Dirty(ent);
 
         var ev = new RMCWeatherStartedEvent(
@@ -503,7 +524,13 @@ public sealed partial class RMCWeatherSystem : EntitySystem
             : (TimeSpan?) null;
         var adminForced = ent.Comp.AdminForcedEvent;
 
-        _weather.SetWeather(mapId, null, null);
+        GetWeatherNetworkMapUids(mapId, _networkMapUids);
+        foreach (var uid in _networkMapUids)
+        {
+            if (TryComp<MapComponent>(uid, out var map))
+                _weather.SetWeather(map.MapId, null, null);
+        }
+
         ent.Comp.State = RMCWeatherCycleState.Cooldown;
         ent.Comp.CurrentScreenOverlay = RMCWeatherScreenOverlay.None;
         ent.Comp.CurrentEventIndex = null;
@@ -525,12 +552,63 @@ public sealed partial class RMCWeatherSystem : EntitySystem
         }
     }
 
+    /// <summary>
+    /// Checks whether two maps belong to the same z-level network, so one weather cycle can drive
+    /// every level of a planet.
+    /// </summary>
+    public bool AreMapsInSameNetwork(MapId a, MapId b)
+    {
+        if (a == b)
+            return true;
+
+        if (!_mapSystem.TryGetMap(a, out var mapA) ||
+            !_mapSystem.TryGetMap(b, out var mapB))
+        {
+            return false;
+        }
+
+        return _zLevels.TryGetZLevelOffset(mapA.Value, mapB.Value, out _);
+    }
+
+    /// <summary>
+    /// Fills <paramref name="maps"/> with every map of the network that contains <paramref name="mapId"/>.
+    /// A map outside of any network yields just itself.
+    /// </summary>
+    private void GetWeatherNetworkMapUids(MapId mapId, List<EntityUid> maps)
+    {
+        maps.Clear();
+        if (!_mapSystem.TryGetMap(mapId, out var mapUid))
+            return;
+
+        _zLevels.CollectZNetworkMaps(mapUid.Value, maps);
+    }
+
+    /// <summary>
+    /// Fills <paramref name="mapIds"/> with the ids of every map that should receive weather from
+    /// the cycle on <paramref name="mapId"/>.
+    /// </summary>
+    private void GetWeatherNetworkMapIds(MapId mapId, HashSet<MapId> mapIds)
+    {
+        mapIds.Clear();
+        GetWeatherNetworkMapUids(mapId, _networkMapUids);
+
+        foreach (var uid in _networkMapUids)
+        {
+            if (TryComp<MapComponent>(uid, out var map))
+                mapIds.Add(map.MapId);
+        }
+
+        if (mapIds.Count == 0)
+            mapIds.Add(mapId);
+    }
+
     private bool TryGetWeatherCycle(MapId mapId, out Entity<RMCWeatherCycleComponent> cycle)
     {
+        // The cycle lives on the main map, but commands may target any z-level of its network.
         var weatherQuery = EntityQueryEnumerator<RMCWeatherCycleComponent>();
         while (weatherQuery.MoveNext(out var uid, out var comp))
         {
-            if (Transform(uid).MapID != mapId)
+            if (!AreMapsInSameNetwork(mapId, Transform(uid).MapID))
                 continue;
 
             cycle = (uid, comp);
@@ -613,28 +691,40 @@ public sealed partial class RMCWeatherSystem : EntitySystem
             return;
 
         var mapId = Transform(ent).MapID;
+        GetWeatherNetworkMapIds(mapId, _networkMapIds);
+
         if (weatherEvent.WarningMode == RMCWeatherWarningMode.SirenOnly)
         {
-            if (TryPlayPhysicalWeatherSirens(mapId, weatherEvent))
+            var played = false;
+            foreach (var id in _networkMapIds)
+                played |= TryPlayPhysicalWeatherSirens(id, weatherEvent);
+
+            if (played)
                 return;
 
             if (weatherEvent.WarningSound is { } fallbackSound)
             {
                 Log.Warning($"No RMC weather sirens of kind {weatherEvent.WarningSirenKind?.ToString() ?? "<unset>"} found on map {mapId} for {weatherEvent.Name}; playing global fallback warning sound and faction warnings.");
-                _audio.PlayGlobal(_audio.ResolveSound(fallbackSound), Filter.BroadcastMap(mapId), true);
+                var sound = _audio.ResolveSound(fallbackSound);
+                foreach (var id in _networkMapIds)
+                    _audio.PlayGlobal(sound, Filter.BroadcastMap(id), true);
             }
 
-            SendFactionWeatherWarnings(mapId, weatherEvent);
+            SendFactionWeatherWarnings(mapId, weatherEvent, _networkMapIds);
             return;
         }
 
         if (weatherEvent.WarningSound is { } warningSound)
-            _audio.PlayGlobal(_audio.ResolveSound(warningSound), Filter.BroadcastMap(mapId), true);
+        {
+            var sound = _audio.ResolveSound(warningSound);
+            foreach (var id in _networkMapIds)
+                _audio.PlayGlobal(sound, Filter.BroadcastMap(id), true);
+        }
 
-        SendFactionWeatherWarnings(mapId, weatherEvent);
+        SendFactionWeatherWarnings(mapId, weatherEvent, _networkMapIds);
     }
 
-    private void SendFactionWeatherWarnings(MapId mapId, RMCWeatherEvent weatherEvent)
+    private void SendFactionWeatherWarnings(MapId mapId, RMCWeatherEvent weatherEvent, HashSet<MapId> mapIds)
     {
         var displayName = GetEventDisplayName(weatherEvent);
         var ev = new RMCWeatherFactionWarningEvent(mapId, displayName);
@@ -642,7 +732,7 @@ public sealed partial class RMCWeatherSystem : EntitySystem
 
         bool IsOnWeatherMap(EntityUid uid) =>
             TryComp(uid, out TransformComponent? xform) &&
-            xform.MapID == mapId;
+            mapIds.Contains(xform.MapID);
 
         var marineMessage = Loc.GetString("rmc-weather-warning-marine", ("weather", displayName));
         var marineFilter = Filter.Empty().AddWhereAttachedEntity(e =>

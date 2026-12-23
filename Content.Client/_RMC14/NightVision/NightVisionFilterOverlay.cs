@@ -23,6 +23,15 @@ public sealed partial class NightVisionFilterOverlay : Overlay
     public override OverlaySpace Space => OverlaySpace.WorldSpace;
     public override bool RequestScreenTexture => true;
 
+    // The green tint is a fullscreen effect over the composed stack; draw it once on the final
+    // z-level pass instead of skipping stacked passes or tinting them repeatedly.
+    public override bool DrawOnAdditionalPasses => true;
+
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        return args.Viewport.IsFinalPass && base.BeforeDraw(in args);
+    }
+
     public NightVisionFilterOverlay()
     {
         IoCManager.InjectDependencies(this);

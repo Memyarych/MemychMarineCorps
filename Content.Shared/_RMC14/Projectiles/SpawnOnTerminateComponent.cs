@@ -9,7 +9,10 @@ namespace Content.Shared._RMC14.Projectiles;
 [Access(typeof(RMCProjectileSystem))]
 public sealed partial class SpawnOnTerminateComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    // Server-only: used to clamp the spawn position. Not networked because the origin may be a
+    // mob or grid that gets deleted while the projectile is still alive, which makes the PVS
+    // state serializer log resolve errors for a stale entity reference.
+    [DataField]
     public EntityCoordinates? Origin;
 
     [DataField(required: true), AutoNetworkedField]
