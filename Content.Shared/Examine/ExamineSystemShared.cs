@@ -1,5 +1,4 @@
 using System.Linq;
-using Content.Shared._Memych.ZLevels.Core.EntitySystems;
 using Content.Shared._RMC14.Overwatch;
 using Content.Shared._RMC14.Vehicle;
 using Content.Shared._RMC14.Weather;
@@ -26,9 +25,6 @@ namespace Content.Shared.Examine
         [Dependency] private SharedContainerSystem _containerSystem = default!;
         [Dependency] private SharedInteractionSystem _interactionSystem = default!;
         [Dependency] protected MobStateSystem MobStateSystem = default!;
-
-        // Z-levels: allow examine/context-menu targeting of the level the viewer is peeking at.
-        [Dependency] private SharedZLevelsSystem _zLevels = default!;
 
         // RMC14
         [Dependency] private QueenEyeSystem _queenEye = default!;
@@ -141,9 +137,7 @@ namespace Content.Shared.Examine
 
             var examinerMapId = Comp<TransformComponent>(examiner).MapID;
             var crossMap = examinerMapId != target.MapId;
-            // Also require the separating floor to be open at the target's position, otherwise the
-            // examine/context menu would let the player see and target entities through a solid floor.
-            var zLevelPeek = crossMap && _zLevels.IsPeekingAtLevel(examiner, target);
+            var zLevelPeek = crossMap && IsZLevelPeek(examiner, target);
 
             if (crossMap && !zLevelPeek)
             {
@@ -193,14 +187,7 @@ namespace Content.Shared.Examine
                         predicate: predicate);
                 }
                 else if (zLevelPeek)
-                {
-                    // Levels are vertically aligned, so project the examiner onto the target level and
-                    // raycast there instead of enforcing the same-map requirement of InRangeUnOccluded.
-                    return InRangeZLevel(
-                        examiner,
-                        _transform.GetMapCoordinates(examined.Value),
-                        GetExaminerRange(examiner));
-                }
+                    return InRangeZLevel(examiner, examined.Value);
 
                 return InRangeUnOccluded(
                     examiner,
@@ -223,7 +210,7 @@ namespace Content.Shared.Examine
                 }
 
                 if (zLevelPeek)
-                    return InRangeZLevel(examiner, target, GetExaminerRange(examiner));
+                    return InRangeZLevel(examiner, target);
 
                 return InRangeUnOccluded(
                     examiner,
@@ -231,17 +218,6 @@ namespace Content.Shared.Examine
                     GetExaminerRange(examiner),
                     predicate: predicate);
             }
-        }
-
-        /// <summary>
-        ///     Range/occlusion check used for a level the examiner is peeking at. Z-level maps share the
-        ///     same world coordinates, so the examiner is projected onto the target's map and the normal
-        ///     raycast runs there instead of requiring the same map id.
-        /// </summary>
-        private bool InRangeZLevel(EntityUid examiner, MapCoordinates target, float range)
-        {
-            var origin = new MapCoordinates(_transform.GetWorldPosition(examiner), target.MapId);
-            return InRangeUnOccluded(origin, target, range, predicate: null);
         }
 
         /// <summary>

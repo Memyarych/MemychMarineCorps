@@ -218,9 +218,7 @@ namespace Content.Client.Gameplay
                 if (vp is ScalingViewport svp)
                 {
                     // When peeking up/down, the cursor targets the focused z-level instead of the player's map.
-                    var pointerEye = svp.GetZLevelInteractionEye(kArgs.PointerLocation.Position);
-                    mousePosWorld = svp.PixelToMap(kArgs.PointerLocation.Position, pointerEye);
-                    entityToClick = GetClickedEntity(mousePosWorld, pointerEye);
+                    (mousePosWorld, entityToClick) = GetZLevelClickedEntity(svp, kArgs.PointerLocation.Position);
                 }
                 else
                 {

@@ -4,7 +4,6 @@ using Content.Client.Gameplay;
 using Content.Client.Graphics;
 using Content.Client.Interactable.Components;
 using Content.Client.Viewport;
-using Content.Shared._Memych.ZLevels.Core.EntitySystems;
 using Content.Shared._RMC14.Stealth;
 using Content.Shared.CCVar;
 using Content.Shared.Interaction;
@@ -35,8 +34,6 @@ public sealed partial class InteractionOutlineSystem : EntitySystem
     [Dependency] private IStateManager _stateManager = default!;
     [Dependency] private IUserInterfaceManager _uiManager = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
-    [Dependency] private SharedTransformSystem _transform = default!;
-    [Dependency] private SharedZLevelsSystem _zLevels = default!;
     [Dependency] private SpriteSystem _sprite = default!;
 
     /// <summary>
@@ -157,9 +154,7 @@ public sealed partial class InteractionOutlineSystem : EntitySystem
             {
                 renderScale = svp.CurrentRenderScale;
                 // Follow the z-level the cursor is peeking at (above/below), not just the player's level.
-                var pointerEye = svp.GetZLevelInteractionEye(mousePos);
-                var mousePosWorld = svp.PixelToMap(mousePos, pointerEye);
-                entityToClick = screen.GetClickedEntity(mousePosWorld, pointerEye);
+                entityToClick = GetZLevelHoveredEntity(screen, svp, mousePos);
             }
             else
             {
@@ -181,19 +176,7 @@ public sealed partial class InteractionOutlineSystem : EntitySystem
             entityToClick = null;
 
         // Z-levels: do not highlight entities on a peeked level that are behind a solid floor.
-        if (entityToClick is { } hoveredZLevel &&
-            localSession.AttachedEntity is { } attached &&
-            TryComp<TransformComponent>(attached, out var playerXform) &&
-            TryComp<TransformComponent>(hoveredZLevel, out var hoveredXform) &&
-            playerXform.MapUid is { } playerMap &&
-            hoveredXform.MapUid is { } hoveredMap &&
-            playerMap != hoveredMap &&
-            _zLevels.TryGetZLevelOffset(playerMap, hoveredMap, out var zOffset) &&
-            zOffset != 0 &&
-            !_zLevels.IsPeekingAtLevel(attached, _transform.GetMapCoordinates(hoveredZLevel, hoveredXform)))
-        {
-            entityToClick = null;
-        }
+        entityToClick = FilterHiddenByZLevelHover(localSession, entityToClick);
 
         var inRange = false;
         if (localSession.AttachedEntity != null && !Deleted(entityToClick))

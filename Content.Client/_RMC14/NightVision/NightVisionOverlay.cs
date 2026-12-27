@@ -27,10 +27,6 @@ public sealed partial class NightVisionOverlay : Overlay
 
     public override OverlaySpace Space => OverlaySpace.WorldSpace;
 
-    // Draw each stacked z-level pass so night-vision-visible entities on lower/upper levels are
-    // rendered too.
-    public override bool DrawOnAdditionalPasses => true;
-
     private readonly ShaderInstance _shader;
     private readonly List<NightVisionRenderEntry> _entries = new();
 

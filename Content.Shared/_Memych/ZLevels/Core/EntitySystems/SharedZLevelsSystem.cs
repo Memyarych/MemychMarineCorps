@@ -55,12 +55,13 @@ public abstract partial class SharedZLevelsSystem : EntitySystem
         SubscribeLocalEvent<ZPhysicsComponent, EntParentChangedMessage>(OnParentChanged);
 
         // Movement
-        SubscribeLocalEvent<ZLevelMapComponent, TileChangedEvent>(OnTileChanged);
+        SubscribeLocalEvent<TileChangedEvent>(OnTileChanged);
         SubscribeLocalEvent<ZPhysicsComponent, MoveEvent>(OnMoveEvent);
         SubscribeLocalEvent<ZPhysicsComponent, ZLevelMapMoveEvent>(OnZLevelMapMove);
 
         // View
         SubscribeLocalEvent<ZLevelViewerComponent, ToggleActionEvent>(OnToggleLook);
+        InitViewKeybinds();
 
         _config.OnValueChanged(CCVars.ZLevelsPhysicsClientSimulation, i => _clientSimulation = i, true);
         _config.OnValueChanged(CCVars.ZLevelsPhysicsTickRate, i => _fixedTimestep = TimeSpan.FromSeconds(1d / i), true);

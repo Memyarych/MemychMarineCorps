@@ -28,7 +28,7 @@ public abstract partial class SharedZLevelsSystem
         return target.Comp.LocalPosition - target.Comp.CachedGroundHeight;
     }
 
-    private void OnTileChanged(Entity<ZLevelMapComponent> ent, ref TileChangedEvent args)
+    private void OnTileChanged(ref TileChangedEvent args)
     {
         if (!TryComp<MapGridComponent>(args.Entity, out var grid))
             return;

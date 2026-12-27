@@ -2,6 +2,7 @@ using System.Numerics;
 using Robust.Shared.Analyzers;
 using Content.Shared._Memych.ZLevels.Core.Components;
 using Content.Shared.Maps;
+using Content.Shared.Popups;
 using Content.Shared.Toggleable;
 using JetBrains.Annotations;
 using Robust.Shared.Map;
@@ -33,7 +34,9 @@ public abstract partial class SharedZLevelsSystem
 
     private void SetLookDirection(Entity<ZLevelViewerComponent> entity, bool up, bool down)
     {
-        if (entity.Comp.LookUp == up && entity.Comp.LookDown == down)
+        var wasUp = entity.Comp.LookUp;
+        var wasDown = entity.Comp.LookDown;
+        if (wasUp == up && wasDown == down)
             return;
 
         entity.Comp.LookUp = up;
@@ -46,6 +49,15 @@ public abstract partial class SharedZLevelsSystem
 
         if (entity.Comp.LookDownActionEntity is { } downAction)
             _actions.SetToggled(downAction, down);
+
+        if (up)
+            _popup.PopupClient(Loc.GetString("zlevel-watching-up"), entity.Owner, entity.Owner, PopupType.Medium);
+        else if (down)
+            _popup.PopupClient(Loc.GetString("zlevel-watching-down"), entity.Owner, entity.Owner, PopupType.Medium);
+        else if (wasUp)
+            _popup.PopupClient(Loc.GetString("zlevel-stopped-watching-up"), entity.Owner, entity.Owner, PopupType.Medium);
+        else if (wasDown)
+            _popup.PopupClient(Loc.GetString("zlevel-stopped-watching-down"), entity.Owner, entity.Owner, PopupType.Medium);
 
         // The server uses this to add/remove upper z-level PVS eyes immediately instead of waiting
         // for the periodic reconciliation pass. Lower eyes exist regardless of the look state.

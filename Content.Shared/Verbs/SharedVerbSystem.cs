@@ -11,7 +11,6 @@ namespace Content.Shared.Verbs
     {
         [Dependency] private SharedInteractionSystem _interactionSystem = default!;
         [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
-        [Dependency] private SharedTransformSystem _transform = default!;
         [Dependency] protected SharedContainerSystem ContainerSystem = default!;
 
         public override void Initialize()
@@ -35,9 +34,7 @@ namespace Content.Shared.Verbs
             if (Deleted(user))
                 return;
 
-            // Z-levels: a verb whose target lives on a different map/level must never perform a physical action,
-            // even if its handler forgot to check CanAccess.
-            if (IsCrossMapVerb(user.Value, target.Value) && !IsZLevelSafeVerb(args.RequestedVerb))
+            if (IsBlockedCrossMapVerb(user.Value, target.Value, args.RequestedVerb))
                 return;
 
             // Get the list of verbs. This effectively also checks that the requested verb is in fact a valid verb that
@@ -157,31 +154,9 @@ namespace Content.Shared.Verbs
                 verbs.UnionWith(verbEvent.Verbs);
             }
 
-            // Z-levels: while peeking at another level the player may examine entities there, but every
-            // physical verb (use, activate, pull, pick up, ...) has to be hidden. Most verb handlers already
-            // respect CanAccess, this also catches the ones that do not.
-            if (!force && IsCrossMapVerb(user, target))
-                verbs.RemoveWhere(verb => !IsZLevelSafeVerb(verb));
+            RemoveBlockedCrossMapVerbs(user, target, force, verbs);
 
             return verbs;
-        }
-
-        /// <summary>
-        ///     Z-levels: true when <paramref name="user"/> and <paramref name="target"/> are on different maps,
-        ///     i.e. on different z-levels (vertically stacked maps share world coordinates but never touch).
-        /// </summary>
-        public bool IsCrossMapVerb(EntityUid user, EntityUid target)
-        {
-            return _transform.GetMapId(user) != _transform.GetMapId(target);
-        }
-
-        /// <summary>
-        ///     Z-levels: verbs that do not physically interact with the target and may therefore run while the
-        ///     player is only peeking at the target's level (examine and admin verbs).
-        /// </summary>
-        public static bool IsZLevelSafeVerb(Verb verb)
-        {
-            return verb.ClientExclusive || verb is ExamineVerb || verb is RMCAdminVerb;
         }
 
         /// <summary>

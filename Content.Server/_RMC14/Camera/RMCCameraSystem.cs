@@ -1,5 +1,4 @@
-﻿using Content.Server._Memych.ZLevels.Core;
-using Content.Shared._RMC14.Camera;
+﻿using Content.Shared._RMC14.Camera;
 using Robust.Server.GameObjects;
 using Robust.Shared.Player;
 
@@ -19,7 +18,7 @@ public sealed partial class RMCCameraSystem : SharedRMCCameraSystem
 
         SubscribeLocalEvent<RMCCameraWatcherComponent, PlayerAttachedEvent>(OnWatcherPlayerAttached);
         SubscribeLocalEvent<RMCCameraWatcherComponent, PlayerDetachedEvent>(OnWatcherPlayerDetached);
-        SubscribeLocalEvent<ZLevelMapNetworkUpdatedEvent>(OnZLevelNetworkUpdated);
+        SubscribeZLevelCameraEvents();
     }
 
     private void OnWatcherPlayerAttached(Entity<RMCCameraWatcherComponent> ent, ref PlayerAttachedEvent args)
@@ -30,11 +29,7 @@ public sealed partial class RMCCameraSystem : SharedRMCCameraSystem
                 _viewSubscriber.AddViewSubscriber(over.Value, args.Player);
         }
 
-        foreach (var eye in ent.Comp.Eyes.Values)
-        {
-            if (!TerminatingOrDeleted(eye))
-                _viewSubscriber.AddViewSubscriber(eye, args.Player);
-        }
+        AttachZLevelWatcherEyes(ent, args.Player);
     }
 
     private void OnWatcherPlayerDetached(Entity<RMCCameraWatcherComponent> ent, ref PlayerDetachedEvent args)
@@ -45,16 +40,7 @@ public sealed partial class RMCCameraSystem : SharedRMCCameraSystem
                 _viewSubscriber.RemoveViewSubscriber(over.Value, args.Player);
         }
 
-        foreach (var eye in ent.Comp.Eyes.Values)
-        {
-            if (TerminatingOrDeleted(eye))
-                continue;
-
-            _viewSubscriber.RemoveViewSubscriber(eye, args.Player);
-            QueueDel(eye);
-        }
-
-        ent.Comp.Eyes.Clear();
+        DetachZLevelWatcherEyes(ent, args.Player);
     }
 
     protected override void Refresh(Entity<RMCCameraComputerComponent> ent, EntityUid? old)
@@ -72,9 +58,7 @@ public sealed partial class RMCCameraSystem : SharedRMCCameraSystem
 
             if (!_actorQuery.TryComp(watcher, out var actor))
             {
-                if (TryComp(watcher, out RMCCameraWatcherComponent? detachedWatcher))
-                    ClearWatcherEyes((watcher, detachedWatcher), null);
-
+                ClearDetachedWatcherEyes(watcher);
                 continue;
             }
 
@@ -84,9 +68,7 @@ public sealed partial class RMCCameraSystem : SharedRMCCameraSystem
 
             if (ent.Comp.CurrentCamera is not { } current)
             {
-                if (TryComp(watcher, out watcherComp) && (watcherComp.Overrides.Count > 0 || watcherComp.Eyes.Count > 0))
-                    RemoveOverrides((watcher, watcherComp, actor));
-
+                ClearWatcherZLevelState(watcher, actor);
                 continue;
             }
 

@@ -3,7 +3,6 @@ using System.Numerics;
 using Content.Client.Examine;
 using Content.Client.Gameplay;
 using Content.Client.Popups;
-using Content.Shared._Memych.ZLevels.Core.EntitySystems;
 using Content.Shared.CCVar;
 using Content.Shared.Examine;
 using Content.Shared.Tag;
@@ -35,8 +34,6 @@ namespace Content.Client.Verbs
         [Dependency] private SharedContainerSystem _containers = default!;
         [Dependency] private IConfigurationManager _cfg = default!;
         [Dependency] private EntityLookupSystem _lookup = default!;
-        [Dependency] private SharedTransformSystem _transform = default!;
-        [Dependency] private SharedZLevelsSystem _zLevels = default!;
 
         private float _lookupSize;
 
@@ -140,11 +137,7 @@ namespace Content.Client.Verbs
             // Z-levels: never expose entities on a peeked level that are behind a solid floor. This runs
             // even when FoV checks are disabled, otherwise the context menu would let players see through
             // the floor and interact with entities below/above them.
-            for (var i = entities.Count - 1; i >= 0; i--)
-            {
-                if (IsHiddenByZLevel(player, entities[i]))
-                    entities.RemoveSwap(i);
-            }
+            RemoveHiddenByZLevel(player, entities);
 
             // Do we have to do FoV checks?
             if ((visibility & MenuVisibility.NoFov) == 0)
@@ -179,38 +172,6 @@ namespace Content.Client.Verbs
             }
 
             return entities.Count != 0;
-        }
-
-        /// <summary>
-        ///     Z-levels: true if <paramref name="entity"/> is on an adjacent level the player could peek at,
-        ///     but the separating floor is solid at its position, so it must not appear in the context menu.
-        /// </summary>
-        public bool IsHiddenByZLevel(EntityUid player, EntityUid entity)
-        {
-            // Ghosts, admins and other observers that are allowed to see through occluders keep their
-            // usual behavior; only regular players are restricted by the floor between levels.
-            if (TryComp<ExaminerComponent>(player, out var examiner) &&
-                (examiner.SkipChecks || !examiner.CheckInRangeUnOccluded))
-            {
-                return false;
-            }
-
-            if (!TryComp<TransformComponent>(player, out var playerXform) ||
-                !TryComp<TransformComponent>(entity, out var entityXform) ||
-                playerXform.MapUid is not { } playerMap ||
-                entityXform.MapUid is not { } entityMap ||
-                playerMap == entityMap)
-            {
-                return false;
-            }
-
-            // Only filter maps that belong to the same z-level network. Unrelated cameras/overwatch
-            // maps must keep behaving as before.
-            if (!_zLevels.TryGetZLevelOffset(playerMap, entityMap, out var offset) || offset == 0)
-                return false;
-
-            var worldPos = _transform.GetMapCoordinates(entity, entityXform);
-            return !_zLevels.IsPeekingAtLevel(player, worldPos);
         }
 
         /// <summary>

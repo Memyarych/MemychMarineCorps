@@ -1,6 +1,9 @@
 ﻿using System.Numerics;
+using Content.Client._Memych.ZLevels.Core;
 using Content.Client.Viewport;
+using Content.Shared._Memych.ZLevels.Core.Components;
 using Robust.Client.Graphics;
+using Robust.Client.Player;
 using Robust.Shared.Enums;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -12,6 +15,9 @@ public sealed partial class ZLevelBlurOverlay : Overlay
 {
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IEntityManager _entity = default!;
+    [Dependency] private IEyeManager _eyeManager = default!;
+    [Dependency] private IPlayerManager _player = default!;
+    private ClientZLevelsSystem? _zLevels;
     private readonly ShaderInstance? _blurShader;
 
     public override bool RequestScreenTexture => true;
@@ -28,16 +34,33 @@ public sealed partial class ZLevelBlurOverlay : Overlay
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
-        if (args.Viewport.Eye is not ScalingViewport.ZEye zeye)
-            return false;
-
-        if (zeye.Depth >= 0)
-            return false;
-
         if (args.MapId == MapId.Nullspace)
             return false;
 
-        return true;
+        if (args.Viewport.Eye is ScalingViewport.ZEye zeye)
+        {
+            if (zeye.Depth < 0)
+                return true;
+
+            // While looking up, everything below the topmost watched level is blurred:
+            // the player's current level and any intermediate levels between it and the watched one.
+            return zeye.MainViewport && zeye.HighestDepth > 0 && zeye.Depth < zeye.HighestDepth;
+        }
+
+        // The player's current level (depth 0) renders with the regular eye instead of a ZEye.
+        // Blur it too when the local player is looking up at a visible level above.
+        if (args.Viewport.Eye != _eyeManager.CurrentEye)
+            return false;
+
+        if (_player.LocalEntity is not { } player ||
+            !_entity.TryGetComponent<ZLevelViewerComponent>(player, out var viewer) ||
+            !viewer.LookUp)
+        {
+            return false;
+        }
+
+        _zLevels ??= _entity.System<ClientZLevelsSystem>();
+        return _zLevels.GetVisibleZLevelsAbove(player) > 0;
     }
 
     protected override void Draw(in OverlayDrawArgs args)

@@ -76,10 +76,32 @@ public sealed partial class CCVars
         ZLevelsRenderingMaxZLevelsAboveRendering = CVarDef.Create("zlevels.rendering.max_zLevels_above_rendering", 3, CVar.SERVER | CVar.REPLICATED);
 
     /// <summary>
+    /// How many z-levels below the current one the client renders, clamped to 1..<see cref="ZLevelsRenderingMaxZLevelsBelowRendering"/>.
+    /// </summary>
+    public static readonly CVarDef<int>
+        ZLevelsRenderingClientMaxZLevelsBelowRendering = CVarDef.Create("zlevels.rendering.client_max_zLevels_below_rendering", 5, CVar.CLIENTONLY | CVar.ARCHIVE);
+
+    /// <summary>
+    /// How many z-levels above the current one the client renders, clamped to 1..<see cref="ZLevelsRenderingMaxZLevelsAboveRendering"/>.
+    /// </summary>
+    public static readonly CVarDef<int>
+        ZLevelsRenderingClientMaxZLevelsAboveRendering = CVarDef.Create("zlevels.rendering.client_max_zLevels_above_rendering", 3, CVar.CLIENTONLY | CVar.ARCHIVE);
+
+    /// <summary>
     /// Draws a lip under tile edges bordering an opening into the z-level below, giving floors visual thickness.
     /// </summary>
     public static readonly CVarDef<bool>
         ZLevelsRenderingTileVolume = CVarDef.Create("zlevels.rendering.tile_volume", true, CVar.SERVER | CVar.REPLICATED);
+
+    /**
+     * UI
+     */
+
+    /// <summary>
+    /// Whether the local client shows the Look up / Look down action buttons in the action bar and menu.
+    /// </summary>
+    public static readonly CVarDef<bool>
+        ZLevelsUiShowLookActions = CVarDef.Create("zlevels.ui.show_look_actions", true, CVar.CLIENTONLY | CVar.ARCHIVE);
 
     /**
      * Lighting

@@ -61,14 +61,34 @@ public sealed partial class GraphicsTab : Control
         Control.AddOptionCheckBox(CCVars.ViewportScaleRender, ViewportLowResCheckBox, invert: true);
         Control.AddOptionCheckBox(CCVars.ParallaxLowQuality, ParallaxLowQualityCheckBox);
         Control.AddOptionCheckBox(CCVars.HudFpsCounterVisible, FpsCounterCheckBox);
+        Control.AddOptionSlider(
+            CCVars.ZLevelsRenderingClientMaxZLevelsBelowRendering,
+            ZLevelsBelowSlider,
+            1,
+            Math.Max(1, _cfg.GetCVar(CCVars.ZLevelsRenderingMaxZLevelsBelowRendering)));
+        Control.AddOptionSlider(
+            CCVars.ZLevelsRenderingClientMaxZLevelsAboveRendering,
+            ZLevelsAboveSlider,
+            1,
+            Math.Max(1, _cfg.GetCVar(CCVars.ZLevelsRenderingMaxZLevelsAboveRendering)));
+        Control.AddOptionCheckBox(CCVars.ZLevelsUiShowLookActions, ZLevelsShowLookActionsCheckBox);
 
         Control.Initialize();
 
         _cfg.OnValueChanged(CCVars.ViewportMinimumWidth, _ => UpdateViewportWidthRange());
         _cfg.OnValueChanged(CCVars.ViewportMaximumWidth, _ => UpdateViewportWidthRange());
+        _cfg.OnValueChanged(CCVars.ZLevelsRenderingMaxZLevelsBelowRendering, _ => UpdateZLevelRanges());
+        _cfg.OnValueChanged(CCVars.ZLevelsRenderingMaxZLevelsAboveRendering, _ => UpdateZLevelRanges());
 
         UpdateViewportWidthRange();
+        UpdateZLevelRanges();
         UpdateViewportSettingsVisibility();
+    }
+
+    private void UpdateZLevelRanges()
+    {
+        ZLevelsBelowSlider.Slider.MaxValue = Math.Max(1, _cfg.GetCVar(CCVars.ZLevelsRenderingMaxZLevelsBelowRendering));
+        ZLevelsAboveSlider.Slider.MaxValue = Math.Max(1, _cfg.GetCVar(CCVars.ZLevelsRenderingMaxZLevelsAboveRendering));
     }
 
     private void UpdateViewportSettingsVisibility()

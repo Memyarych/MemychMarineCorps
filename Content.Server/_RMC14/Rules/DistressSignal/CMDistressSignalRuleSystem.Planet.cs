@@ -51,11 +51,7 @@ public sealed partial class CMDistressSignalRuleSystem
         rule.Comp.XenoMap = grids.First();
         _mapSystem.InitializeMap((map, map));
 
-        if (planet.Comp.MapsAbove.Count > 0 || planet.Comp.MapsBelow.Count > 0)
-        {
-            if (!_zLevels.TrySetupPlanetZLevels(map.Owner, planet.Comp.MapsBelow, planet.Comp.MapsAbove))
-                Log.Error($"Failed to set up z-levels for planet {planet.Proto.ID}!");
-        }
+        SetupPlanetZLevels(map.Owner, planet.Comp, planet.Proto.ID);
 
         ActiveNightmareScenario = string.Empty;
         if (SelectedPlanetMap?.Comp.NightmareScenarios != null)
@@ -94,27 +90,6 @@ public sealed partial class CMDistressSignalRuleSystem
         ApplyPlanetAmbientLight(xenoMap, sunrise: false, _sunsetDuration);
 
         return true;
-    }
-
-    /// <summary>
-    /// Applies an ambient light sequence to every map in the planet's z-network so all levels
-    /// share the same lighting animation.
-    /// </summary>
-    private void ApplyPlanetAmbientLight(EntityUid xenoMap, bool sunrise, TimeSpan duration)
-    {
-        var effects = EnsureComp<RMCAmbientLightEffectsComponent>(xenoMap);
-        var sequence = sunrise ? effects.Sunrise : effects.Sunset;
-        var colorSequence = _rmcAmbientLight.ProcessPrototype(sequence);
-
-        var maps = new List<EntityUid>();
-        _zLevels.CollectZNetworkMaps(xenoMap, maps);
-
-        foreach (var map in maps)
-        {
-            EnsureComp<RMCAmbientLightEffectsComponent>(map);
-            var ambient = EnsureComp<RMCAmbientLightComponent>(map);
-            _rmcAmbientLight.SetColor((map, ambient), colorSequence, duration);
-        }
     }
 
     private RMCPlanet SelectRandomPlanet()

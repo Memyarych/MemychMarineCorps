@@ -5,8 +5,8 @@
   editorHidden: false
   edgeSpritePriority: 10000
   isSubfloor: true
-  isSpace: true          # treated as space: no floor, entities fall through  
-  transparent: true      # lets the level below render through  
+  isSpace: true          # treated as space: no floor, entities fall through
+  transparent: true      # lets the level below render through
   openSpace: true        # no floor: z-physics falls through to the level below
   sturdy: false
   weather: true

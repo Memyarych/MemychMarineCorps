@@ -15,6 +15,9 @@
                 <CheckBox Name="ViewportLowResCheckBox" Text="{Loc 'ui-options-vp-low-res'}" />
                 <CheckBox Name="ParallaxLowQualityCheckBox" Text="{Loc 'ui-options-parallax-low-quality'}" />
                 <CheckBox Name="AmbientOcclusionCheckBox" Text="{Loc 'ui-options-ambient-occlusion'}" />
+                <ui:OptionSlider Name="ZLevelsBelowSlider" Title="{Loc 'ui-options-zlevels-below'}" />
+                <ui:OptionSlider Name="ZLevelsAboveSlider" Title="{Loc 'ui-options-zlevels-above'}" />
+                <CheckBox Name="ZLevelsShowLookActionsCheckBox" Text="{Loc 'ui-options-zlevels-show-look-actions'}" />
 
                 <!-- Interface -->
                 <Label Text="{Loc 'ui-options-interface-label'}" StyleClasses="LabelKeyText"/>

@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
-using Content.Shared._Memych.ZLevels.Core.EntitySystems;
 using Content.Shared._RMC14.Atmos;
 using Content.Shared._RMC14.Vehicle;
 using Content.Shared._RMC14.Attachable.Components;
@@ -59,7 +58,6 @@ public abstract partial class SharedRMCFlamerSystem : EntitySystem
     [Dependency] private RMCReagentSystem _reagent = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private RMCProjectileSystem _projectile = default!;
-    [Dependency] private SharedZLevelsSystem _zLevels = default!;
 
     public override void Initialize()
     {
@@ -830,15 +828,8 @@ public abstract partial class SharedRMCFlamerSystem : EntitySystem
                 {
                     comp.Tiles.Remove(tile);
 
-                    var spawnCoordinates = tile.Coordinates;
-                    if (_zLevels.TryGetOpenSpaceDrop(spawnCoordinates, out var landing))
-                    {
-                        // The flame fell through an open-space tile; spawn it on the floor below instead.
-                        if (landing is not { } floorCoordinates)
-                            continue;
-
-                        spawnCoordinates = floorCoordinates;
-                    }
+                    if (!TryResolveZLevelFireSpawn(tile.Coordinates, out var spawnCoordinates))
+                        continue;
 
                     var fire = Spawn(comp.Spawn, spawnCoordinates);
 

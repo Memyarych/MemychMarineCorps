@@ -751,3 +751,13 @@ binds:
   type: State
   key: H
   mod1: Alt
+- function: ZLevelLookUp
+  type: State
+  key: E
+  mod1: Alt
+  priority: 1
+- function: ZLevelLookDown
+  type: State
+  key: Q
+  mod1: Alt
+  priority: 1

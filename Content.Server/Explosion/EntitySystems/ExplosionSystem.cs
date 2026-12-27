@@ -4,7 +4,6 @@ using Content.Server.Administration.Logs;
 using Content.Server.Atmos.Components;
 using Content.Server.NodeContainer.EntitySystems;
 using Content.Server.NPC.Pathfinding;
-using Content.Shared._Memych.ZLevels.Core;
 using Content.Shared._RMC14.Explosion;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Camera;
@@ -21,7 +20,6 @@ using Content.Shared.Throwing;
 using Robust.Server.GameObjects;
 using Robust.Server.GameStates;
 using Robust.Server.Player;
-using Robust.Shared;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Configuration;
 using Robust.Shared.Map;
@@ -414,10 +412,7 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
         // So actually maybe don't use Filter.Pvs at all and only use AddInRange?
         var audioRange = Math.Min(iterationIntensity.Count * 2, MaxExplosionAudioRange);
         var filter = Filter.Pvs(pos).AddInRange(pos, audioRange);
-        // Filter.Pvs only covers the explosion's own map. Mirror its range on the z-network so
-        // players on other z-levels receive the audio entity; the client attenuates it per level.
-        var zAudioRange = MathF.Max(audioRange, _cfg.GetCVar(CVars.NetMaxUpdateRange) * 2f);
-        filter.AddInRangeZLevels(pos, zAudioRange);
+        ApplyZLevelExplosionAudio(filter, pos, audioRange);
         var sound = iterationIntensity.Count < queued.Proto.SmallSoundIterationThreshold
             ? queued.Proto.SmallSound
             : queued.Proto.Sound;
@@ -428,7 +423,7 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
         // far sound should play for anyone who wasn't in range of any of the effects of the bomb
         var farAudioRange = iterationIntensity.Count * 5;
         var farFilter = Filter.Empty().AddInRange(pos, farAudioRange).RemoveInRange(pos, audioRange);
-        farFilter.AddInRangeZLevels(pos, farAudioRange).RemoveInRangeZLevels(pos, audioRange);
+        ApplyZLevelFarExplosionAudio(farFilter, pos, audioRange, farAudioRange);
         var farSound = iterationIntensity.Count < queued.Proto.SmallSoundIterationThreshold
             ? queued.Proto.SmallSoundFar
             : queued.Proto.SoundFar;

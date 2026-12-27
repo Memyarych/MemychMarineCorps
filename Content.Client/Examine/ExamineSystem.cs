@@ -122,7 +122,7 @@ namespace Content.Client.Examine
         private bool CanExamineThroughWeatherOverlay(EntityUid examiner, MapCoordinates target, Box2Rotated viewBounds)
         {
             if (!TryComp(examiner, out TransformComponent? xform) ||
-                target.MapId != xform.MapID ||
+                !_rmcWeather.AreMapsInSameNetwork(xform.MapID, target.MapId) ||
                 !_rmcWeather.TryGetCurrentScreenOverlay(xform.MapID, out var overlay) ||
                 !_rmcWeather.IsWeatherExposed(examiner))
             {

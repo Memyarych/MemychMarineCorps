@@ -4,13 +4,9 @@ using Robust.Shared.Maths;
 
 namespace Content.Client._RMC14.NightVision;
 
-public sealed class ThreeQuartersVisionBrightnessOverlay : Overlay
+public sealed partial class ThreeQuartersVisionBrightnessOverlay : Overlay
 {
     public override OverlaySpace Space => OverlaySpace.BeforeLighting;
-
-    // Brightness must be applied to every stacked z-level pass, otherwise only the current
-    // level is brightened and lower/upper levels stay dark.
-    public override bool DrawOnAdditionalPasses => true;
 
     protected override void Draw(in OverlayDrawArgs args)
     {

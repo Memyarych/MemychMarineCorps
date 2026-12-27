@@ -1,12 +1,14 @@
 ﻿using System.Numerics;
 using Content.Client._Memych.ZLevels.Core;
 using Content.Client.Gameplay;
+using Content.Shared.CCVar;
 using Content.Shared._Memych.ZLevels.Core.Components;
 using Content.Shared._Memych.ZLevels.Core.EntitySystems;
 using Content.Shared.Maps;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Client.State;
+using Robust.Shared.Configuration;
 using Robust.Shared.Graphics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -21,6 +23,7 @@ public sealed partial class ScalingViewport
     [Dependency] private ITileDefinitionManager _tile = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IStateManager _stateManager = default!;
+    [Dependency] private IConfigurationManager _cfg = default!;
 
     private ClientZLevelsSystem? _zLevels;
     private SharedMapSystem? _mapSystem;
@@ -229,12 +232,33 @@ public sealed partial class ScalingViewport
         }
 
         if (viewer.LookUp && _fallbackEye is not null &&
+            GetClientMaxZLevelsAboveRendering() > 0 &&
             GetVisibleZLevelsAboveCached(player, mapUid, _fallbackEye.Position.Position) > 0)
         {
             return 1;
         }
 
         return 0;
+    }
+
+    private int GetClientMaxZLevelsBelowRendering()
+    {
+        var serverMax = Math.Max(0, SharedZLevelsSystem.MaxZLevelsBelowRendering);
+        if (serverMax == 0)
+            return 0;
+
+        var clientMax = _cfg.GetCVar(CCVars.ZLevelsRenderingClientMaxZLevelsBelowRendering);
+        return Math.Clamp(clientMax, 1, serverMax);
+    }
+
+    private int GetClientMaxZLevelsAboveRendering()
+    {
+        var serverMax = Math.Max(0, SharedZLevelsSystem.MaxZLevelsAboveRendering);
+        if (serverMax == 0)
+            return 0;
+
+        var clientMax = _cfg.GetCVar(CCVars.ZLevelsRenderingClientMaxZLevelsAboveRendering);
+        return Math.Clamp(clientMax, 1, serverMax);
     }
 
     /// <summary>
@@ -436,11 +460,14 @@ public sealed partial class ScalingViewport
             playerXform.MapUid == baseMapUid &&
             zLevelViewer.LookUp)
         {
-            lookUp = GetVisibleZLevelsAboveCached(localPlayer, baseMapUid, eyePosition);
+            lookUp = Math.Min(
+                GetVisibleZLevelsAboveCached(localPlayer, baseMapUid, eyePosition),
+                GetClientMaxZLevelsAboveRendering());
         }
 
         var lowestDepth = 0;
-        for (var i = 0; i >= -SharedZLevelsSystem.MaxZLevelsBelowRendering; i--)
+        var maxBelow = GetClientMaxZLevelsBelowRendering();
+        for (var i = 0; i >= -maxBelow; i--)
         {
             var checkingMap = baseMapUid;
 

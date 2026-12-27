@@ -1,4 +1,3 @@
-using Content.Shared._Memych.ZLevels.Core.EntitySystems;
 using Content.Shared._RMC14.Areas;
 using Content.Shared._RMC14.Marines.Skills;
 using Content.Shared._RMC14.Sprite;
@@ -55,7 +54,6 @@ public abstract partial class SharedRMCPowerSystem : EntitySystem
     [Dependency] private SharedRMCSpriteSystem _sprite = default!;
     [Dependency] private SharedToolSystem _tool = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
-    [Dependency] private SharedZLevelsSystem _zLevels = default!;
 
     protected readonly HashSet<EntityUid> ToUpdate = new();
     private readonly HashSet<EntityUid> _reactorsUpdated = new();
@@ -667,22 +665,6 @@ public abstract partial class SharedRMCPowerSystem : EntitySystem
             else if (ent.Comp.Overloaded)
                 args.PushMarkup(Loc.GetString("rmc-fusion-reactor-overload-examine"));
         }
-    }
-
-    /// <summary>
-    /// Returns the power network an entity on the given map belongs to. Maps inside a z-level network
-    /// share one RMC power network, so reactors, APC charging and reactor-powered lights work across
-    /// all levels of a ship or planet. Maps outside a network are their own network.
-    /// </summary>
-    protected EntityUid GetPowerNet(EntityUid? mapUid)
-    {
-        if (mapUid is not { } map)
-            return EntityUid.Invalid;
-
-        if (_zLevels.TryGetMapNetwork(map, out var network))
-            return network.Owner;
-
-        return map;
     }
 
     private void OnApcSetChannelBuiMsg(Entity<RMCApcComponent> ent, ref RMCApcSetChannelBuiMsg args)

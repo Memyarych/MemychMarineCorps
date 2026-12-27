@@ -60,6 +60,49 @@ public sealed partial class RMCCameraSystem
         }
     }
 
+    private void SubscribeZLevelCameraEvents()
+    {
+        SubscribeLocalEvent<ZLevelMapNetworkUpdatedEvent>(OnZLevelNetworkUpdated);
+    }
+
+    private void AttachZLevelWatcherEyes(Entity<RMCCameraWatcherComponent> watcher, ICommonSession player)
+    {
+        foreach (var eye in watcher.Comp.Eyes.Values)
+        {
+            if (!TerminatingOrDeleted(eye))
+                _viewSubscriber.AddViewSubscriber(eye, player);
+        }
+    }
+
+    private void DetachZLevelWatcherEyes(Entity<RMCCameraWatcherComponent> watcher, ICommonSession player)
+    {
+        foreach (var eye in watcher.Comp.Eyes.Values)
+        {
+            if (TerminatingOrDeleted(eye))
+                continue;
+
+            _viewSubscriber.RemoveViewSubscriber(eye, player);
+            QueueDel(eye);
+        }
+
+        watcher.Comp.Eyes.Clear();
+    }
+
+    private void ClearDetachedWatcherEyes(EntityUid watcher)
+    {
+        if (TryComp(watcher, out RMCCameraWatcherComponent? detachedWatcher))
+            ClearWatcherEyes((watcher, detachedWatcher), null);
+    }
+
+    private void ClearWatcherZLevelState(EntityUid watcher, ActorComponent actor)
+    {
+        if (TryComp(watcher, out RMCCameraWatcherComponent? watcherComp) &&
+            (watcherComp.Overrides.Count > 0 || watcherComp.Eyes.Count > 0))
+        {
+            RemoveOverrides((watcher, watcherComp, actor));
+        }
+    }
+
     private void OnZLevelNetworkUpdated(ref ZLevelMapNetworkUpdatedEvent args)
     {
         var query = EntityQueryEnumerator<RMCCameraWatcherComponent, ActorComponent>();

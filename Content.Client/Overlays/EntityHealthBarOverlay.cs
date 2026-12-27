@@ -21,7 +21,7 @@ namespace Content.Client.Overlays;
 /// <summary>
 /// Overlay that shows a health bar on mobs.
 /// </summary>
-public sealed class EntityHealthBarOverlay : Overlay
+public sealed partial class EntityHealthBarOverlay : Overlay
 {
     private readonly IEntityManager _entManager;
     private readonly IPrototypeManager _prototype;
@@ -38,9 +38,6 @@ public sealed class EntityHealthBarOverlay : Overlay
 
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowFOV;
-
-    // Health bars follow the entities on the map being rendered, including lower z-levels.
-    public override bool DrawOnAdditionalPasses => true;
 
     public HashSet<string> DamageContainers = new();
     public ProtoId<HealthIconPrototype>? StatusIcon;

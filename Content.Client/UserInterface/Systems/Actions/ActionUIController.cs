@@ -95,6 +95,7 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
     public override void Initialize()
     {
         base.Initialize();
+        InitializeZLevelActionVisibility();
 
         var gameplayStateLoad = UIManager.GetUIController<GameplayStateLoadController>();
         gameplayStateLoad.OnScreenLoad += OnScreenLoad;
@@ -286,6 +287,9 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
         if (_actionsSystem?.GetAction(actionId) is not {} action)
             return;
 
+        if (IsZLevelLookActionHidden(actionId))
+            return;
+
         // TODO: event
         // if the action is toggled when we add it, start targeting
         if (action.Comp.Toggled && EntityManager.TryGetComponent<TargetActionComponent>(actionId, out var target))
@@ -453,7 +457,7 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
 
         var search = _window.SearchBar.Text;
         var filters = _window.FilterButton.SelectedKeys;
-        var actions = _actionsSystem.GetClientActions();
+        var actions = _actionsSystem.GetClientActions().Where(action => !IsZLevelLookActionHidden(action.Owner));
 
         if (filters.Count == 0 && string.IsNullOrWhiteSpace(search))
         {
@@ -790,6 +794,9 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
         _actions.Clear();
         foreach (var assign in assignments)
         {
+            if (IsZLevelLookActionHidden(assign.ActionId))
+                continue;
+
             // RMC14
             if (EntityManager.HasComponent<VehicleHardpointActionComponent>(assign.ActionId))
                 continue;
@@ -863,7 +870,9 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
         if (_actionsSystem == null)
             return;
 
-        var actions = _actionsSystem.GetClientActions().Where(action => action.Comp.AutoPopulate).ToList();
+        var actions = _actionsSystem.GetClientActions()
+            .Where(action => action.Comp.AutoPopulate && !IsZLevelLookActionHidden(action.Owner))
+            .ToList();
         actions.Sort(ActionComparer);
 
         _actions.Clear();

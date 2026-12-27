@@ -9,12 +9,9 @@ namespace Content.Client.Physics;
 /// <summary>
 /// Draws a texture on top of a joint.
 /// </summary>
-public sealed class JointVisualsOverlay : Overlay
+public sealed partial class JointVisualsOverlay : Overlay
 {
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowFOV;
-
-    // Joints are map content, so they are drawn on every stacked z-level pass.
-    public override bool DrawOnAdditionalPasses => true;
 
     private IEntityManager _entManager;
 

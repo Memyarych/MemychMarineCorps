@@ -24,9 +24,6 @@ public sealed partial class ParallaxOverlay : Overlay
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowWorld;
 
-    // The lowest rendered level draws the parallax backdrop even when it is an additional pass.
-    public override bool DrawOnAdditionalPasses => true;
-
     public ParallaxOverlay()
     {
         ZIndex = ParallaxSystem.ParallaxZIndex;

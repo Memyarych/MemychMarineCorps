@@ -1,2 +1,12 @@
 zlevel-voice-from-up = { $name } (from above)
 zlevel-voice-from-down = { $name } (from below)
+zlevel-watching-up = Watching up
+zlevel-watching-down = Watching down
+zlevel-stopped-watching-up = Stopped watching up
+zlevel-stopped-watching-down = Stopped watching down
+ui-options-header-z-levels = Z-Levels
+ui-options-zlevels-below = Rendered z-levels below:
+ui-options-zlevels-above = Rendered z-levels above:
+ui-options-zlevels-show-look-actions = Show z-level look up/down actions
+ui-options-function-z-level-look-up = Look up
+ui-options-function-z-level-look-down = Look down

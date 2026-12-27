@@ -425,6 +425,13 @@ namespace Content.Shared.Interaction
             if (target != null && Deleted(target.Value))
                 return;
 
+            // Z-levels: entities on a different map (level) can never be physically reached.
+            if (target != null &&
+                _transform.GetMapId(user) != _transform.GetMapId(target.Value))
+            {
+                return;
+            }
+
             if (!altInteract && _combatQuery.TryComp(user, out var combatMode) && combatMode.IsInCombatMode)
             {
                 if (!CombatModeCanHandInteract(user, target))
@@ -562,6 +569,13 @@ namespace Content.Shared.Interaction
         {
             if (IsDeleted(user) || IsDeleted(used) || IsDeleted(target))
                 return;
+
+            // Z-levels: never run ranged interactions against another map (level).
+            if (target != null &&
+                _transform.GetMapId(user) != _transform.GetMapId(target.Value))
+            {
+                return;
+            }
 
             if (target != null)
             {
@@ -727,10 +741,7 @@ namespace Content.Shared.Interaction
                 return ev.InRange;
             }
 
-            // Z-levels: vertically stacked maps share world coordinates, so the physics distance check
-            // below reports entities directly above/below each other as overlapping. Entities on
-            // different maps can never physically reach each other, so reject them here.
-            if (_transform.GetMapId(origin) != _transform.GetMapId(other))
+            if (!IsSameMap(origin, other))
                 return false;
 
             // RMC14
@@ -790,13 +801,8 @@ namespace Content.Shared.Interaction
             bool popup = false,
             bool overlapCheck = true)
         {
-            // Z-levels: see the map check in the entity overload above. This also covers callers that
-            // pass explicit (e.g. lag-compensated) coordinates for entities on different maps.
-            if (Resolve(origin, ref origin.Comp, false) &&
-                _transform.GetMapId(otherCoordinates) != origin.Comp.MapID)
-            {
+            if (IsUnreachableCrossMap(origin, otherCoordinates))
                 return false;
-            }
 
             if (_net.IsServer &&
                 Resolve(other, ref other.Comp, false) &&
@@ -1106,6 +1112,11 @@ namespace Content.Shared.Interaction
             if (IsDeleted(user) || IsDeleted(used) || IsDeleted(target))
                 return false;
 
+            // Z-levels: entities on a different map (level) can never be physically reached.
+            var userMapId = _transform.GetMapId(user);
+            if (userMapId != _transform.GetMapId(used) || userMapId != _transform.GetMapId(target))
+                return false;
+
             if (checkCanInteract && !_actionBlockerSystem.CanInteract(user, target))
                 return false;
 
@@ -1153,6 +1164,10 @@ namespace Content.Shared.Interaction
                 target = null;
 
             if (checkDeletion && (IsDeleted(user) || IsDeleted(used) || IsDeleted(target)))
+                return false;
+
+            // Z-levels: never run interactions against another map (level).
+            if (target != null && _transform.GetMapId(user) != _transform.GetMapId(target.Value))
                 return false;
 
             var afterInteractEvent = new AfterInteractEvent(user, used, target, clickLocation, canReach);
@@ -1218,6 +1233,10 @@ namespace Content.Shared.Interaction
             bool checkDeletion = true)
         {
             if (checkDeletion && (IsDeleted(user) || IsDeleted(used)))
+                return false;
+
+            // Z-levels: entities on a different map (level) can never be physically reached.
+            if (_transform.GetMapId(user) != _transform.GetMapId(used))
                 return false;
 
             DebugTools.Assert(!IsDeleted(user) && !IsDeleted(used));

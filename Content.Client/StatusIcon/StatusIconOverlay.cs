@@ -26,9 +26,6 @@ public sealed partial class StatusIconOverlay : Overlay
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowFOV;
 
-    // Status icons follow the entities on the map being rendered, including lower z-levels.
-    public override bool DrawOnAdditionalPasses => true;
-
     internal StatusIconOverlay()
     {
         IoCManager.InjectDependencies(this);

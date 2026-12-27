@@ -1,6 +1,5 @@
 ﻿using System.Collections.Immutable;
 using System.Linq;
-using Content.Shared._Memych.ZLevels.Core.Components;
 using Content.Shared._RMC14.CCVar;
 using Content.Shared._RMC14.Power;
 using Content.Shared._RMC14.TacticalMap;
@@ -187,31 +186,9 @@ public sealed partial class RMCPlanetSystem : EntitySystem
 
     public bool TryPlanetToCoordinates(Vector2i coordinates, out MapCoordinates mapCoordinates)
     {
-        // Every planet z-level carries RMCPlanetComponent, but only depth 0 is the main planet map
-        // whose offset and map id existing callers (orbital cannon, supply drops) expect.
-        EntityUid? fallbackMap = null;
-        var planets = EntityQueryEnumerator<RMCPlanetComponent>();
-        while (planets.MoveNext(out var uid, out var planet))
-        {
-            if (TryComp(uid, out ZLevelMapComponent? zMap) && zMap.Depth != 0)
-            {
-                fallbackMap ??= uid;
-                continue;
-            }
-
-            mapCoordinates = new MapCoordinates(coordinates - planet.Offset, _transform.GetMapId(uid));
-            return true;
-        }
-
-        if (fallbackMap is { } map &&
-            TryComp(map, out RMCPlanetComponent? fallbackPlanet))
-        {
-            mapCoordinates = new MapCoordinates(coordinates - fallbackPlanet.Offset, _transform.GetMapId(map));
-            return true;
-        }
-
-        mapCoordinates = default;
-        return false;
+        // Prefer the main planet map (depth 0) over its z-levels, whose RMCPlanetComponent only
+        // mirrors the planet data. Fall back to any planet map if no depth-0 map exists.
+        return TryPlanetToCoordinatesZLevel(coordinates, out mapCoordinates);
     }
 
     private void ReloadPlanets()

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Client.Stylesheets;
+using Content.Shared._Memych.Input;
 using Content.Shared._RMC14.Input;
 using Content.Shared.CCVar;
 using Content.Shared.Input;
@@ -201,6 +202,10 @@ namespace Content.Client.Options.UI.Tabs
             AddButton(CMKeyFunctions.RMCVehicleOvercharge);
             AddButton(CMKeyFunctions.RMCVehicleSpotlight);
             AddButton(CMKeyFunctions.RMCVehicleSafety);
+
+            AddHeader("ui-options-header-z-levels");
+            AddButton(MemychKeyFunctions.ZLevelLookUp);
+            AddButton(MemychKeyFunctions.ZLevelLookDown);
 
             AddHeader("ui-options-header-general");
             AddCheckBox("ui-options-hotkey-keymap", _cfg.GetCVar(CVars.DisplayUSQWERTYHotkeys), HandleToggleUSQWERTYCheckbox);

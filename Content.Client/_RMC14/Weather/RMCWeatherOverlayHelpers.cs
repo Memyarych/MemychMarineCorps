@@ -6,7 +6,7 @@ using Robust.Shared.Map;
 
 namespace Content.Client._RMC14.Weather;
 
-public static class RMCWeatherOverlayHelpers
+public static partial class RMCWeatherOverlayHelpers
 {
     public static (Vector2 ClearHalfSize, Vector2 FullHalfSize) GetOverlayHalfSizes(
         RMCWeatherScreenOverlay overlay,
@@ -33,12 +33,11 @@ public static class RMCWeatherOverlayHelpers
     {
         context = default;
         var overlay = RMCWeatherScreenOverlay.None;
-        var weatherSystem = entity.System<RMCWeatherSystem>();
         // Use the strongest active cycle so drawing, examine range, and click checks agree.
         var query = entity.EntityQueryEnumerator<RMCWeatherCycleComponent, TransformComponent>();
         while (query.MoveNext(out _, out var cycle, out var xform))
         {
-            if (!weatherSystem.AreMapsInSameNetwork(mapId, xform.MapID) ||
+            if (!AreMapsInSameNetwork(entity, mapId, xform.MapID) ||
                 cycle.State != RMCWeatherCycleState.Running ||
                 cycle.CurrentScreenOverlay == RMCWeatherScreenOverlay.None)
             {
