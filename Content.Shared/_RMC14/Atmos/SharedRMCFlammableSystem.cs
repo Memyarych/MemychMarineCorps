@@ -486,6 +486,14 @@ public abstract partial class SharedRMCFlammableSystem : EntitySystem
     public int SpawnFire(EntityCoordinates target, EntProtoId spawn, EntityUid chain, int range, int? intensity, int? duration, out bool cont)
     {
         cont = false;
+        if (!TryResolveZLevelFireSpawn(target, out var resolvedTarget))
+        {
+            cont = true;
+            return range;
+        }
+
+        target = resolvedTarget;
+
         if (!_rmcMap.TryGetTileDef(target, out var tile) ||
             tile.ID == ContentTileDefinition.SpaceID)
         {
@@ -570,8 +578,11 @@ public abstract partial class SharedRMCFlammableSystem : EntitySystem
 
         foreach (var ignitionTarget in targets)
         {
-            if (CheckViableTile(ent, ignitionTarget))
-                SpawnFireChain(ent.Comp.Spawn, chain, ignitionTarget, intensity, duration);
+            if (!TryResolveZLevelFireSpawn(ignitionTarget, out var resolvedTarget))
+                continue;
+
+            if (CheckViableTile(ent, resolvedTarget))
+                SpawnFireChain(ent.Comp.Spawn, chain, resolvedTarget, intensity, duration);
         }
 
         _onCollide.CleanupChain(chain);
